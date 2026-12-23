@@ -155,3 +155,16 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Demo site build (npm run build:site)
+site/
+
+# Playwright (browser tests) output
+test-results/
+playwright-report/
+
+# Internal notes: kept on our machines, never in the public repo
+CLAUDE.md
+FEATURES-PLAN.md
+NOTES.md
+UPDATES.md

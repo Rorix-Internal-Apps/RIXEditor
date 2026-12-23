@@ -1,0 +1,96 @@
+{
+  "name": "@rorix/rixeditor",
+  "version": "0.1.0",
+  "description": "Fast, modern rich text (WYSIWYG) editor for any web app: Angular, React, Vue, Svelte or plain JavaScript. TypeScript, clean JSON output, 56 optional features, built on ProseMirror. Free for commercial use (MIT).",
+  "license": "MIT",
+  "keywords": [
+    "rich-text-editor",
+    "rich-text",
+    "wysiwyg",
+    "wysiwyg-editor",
+    "editor",
+    "text-editor",
+    "html-editor",
+    "contenteditable",
+    "prosemirror",
+    "typescript",
+    "javascript",
+    "angular",
+    "react",
+    "vue",
+    "svelte",
+    "framework-free",
+    "toolbar",
+    "tables",
+    "mentions",
+    "ai"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "module": "./dist/index.js",
+  "typesVersions": {
+    "*": {
+      "core": [
+        "./dist/core-entry.d.ts"
+      ],
+      "features": [
+        "./dist/features-entry.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core-entry.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./features": {
+      "types": "./dist/features-entry.d.ts",
+      "import": "./dist/features.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "publishConfig": { "access": "public" },
+  "homepage": "https://rorix-internal-apps.github.io/RIXEditor/",
+  "repository": { "type": "git", "url": "git+https://github.com/Rorix-Internal-Apps/RIXEditor.git" },
+  "bugs": "https://github.com/Rorix-Internal-Apps/RIXEditor/issues",
+  "scripts": {
+    "dev": "vite --open /demo/",
+    "test:browsers": "playwright test",
+    "build": "vite build && tsc && node scripts/size-check.mjs",
+    "build:site": "vite build -c vite.site.config.ts",
+    "prepublishOnly": "npm test && npm run build",
+    "sizes:demo": "node scripts/demo-sizes.mjs",
+    "test": "node -e \"const p=process.cwd();process.chdir('..');process.chdir(p[0].toUpperCase()+p.slice(1));process.exit(require('child_process').spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run'],{stdio:'inherit'}).status)\""
+  },
+  "dependencies": {
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.2",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

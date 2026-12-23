@@ -1,0 +1,1347 @@
+import { describe, it, expect, vi } from 'vitest'
+import { createEditor, contentToHTML, type Content, type DocJSON, type ToolbarItem } from './index.js'
+import './testing.js' // jsdom gaps (layout, hit testing)
+import { fitPopup } from './core/popup.js'
+import { readFileSync } from 'node:fs'
+
+/** Wrap a document in our saved format. */
+const v = (doc: DocJSON): Content => ({ version: 1, doc })
+
+const doc: DocJSON = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Hello ' },
+        { type: 'text', text: 'world', marks: [{ type: 'bold' }, { type: 'italic' }] },
+      ],
+    },
+  ],
+}
+
+const key = (el: HTMLElement, init: KeyboardEventInit) =>
+  el.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+
+describe('createEditor', () => {
+  it('starts with one empty paragraph', () => {
+    const editor = createEditor(document.createElement('div'))
+    expect(editor.getContent()).toEqual(v({ type: 'doc', content: [{ type: 'paragraph' }] }))
+  })
+
+  it('renders bold and italic', () => {
+    const el = document.createElement('div')
+    createEditor(el, { content: v(doc) })
+    expect(el.querySelector('strong em, em strong')?.textContent).toBe('world')
+  })
+
+  it('rejects content that does not fit the schema', () => {
+    const editor = createEditor(document.createElement('div'))
+    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
+    expect(() => editor.setContent(v({ type: 'doc', content: [] }))).toThrow()
+    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'heading', attrs: { level: 7 } }] }))).toThrow()
+    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'bullet_list', content: [] }] }))).toThrow()
+    expect(() =>
+      editor.setContent(v({ type: 'doc', content: [{ type: 'ordered_list', attrs: { order: 'x' }, content: [{ type: 'list_item', content: [{ type: 'paragraph' }] }] }] })),
+    ).toThrow()
+    expect(editor.getContent()).toEqual(v({ type: 'doc', content: [{ type: 'paragraph' }] }))
+  })
+
+  it('calls onChange on edits, and undo/redo restore content', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { content: v(doc) })
+    const seen: Content[] = []
+    const off = editor.onChange((c) => seen.push(c))
+
+    key(el, { key: 'Enter' }) // split paragraph
+    expect(seen).toHaveLength(1)
+    expect((editor.getContent().doc.content as unknown[]).length).toBe(2)
+
+    expect(seen[0].version).toBe(1)
+    expect(seen[0]).toEqual(editor.getContent())
+
+    key(el, { key: 'z', ctrlKey: true })
+    expect(editor.getContent()).toEqual(v(doc))
+
+    key(el, { key: 'y', ctrlKey: true })
+    expect((editor.getContent().doc.content as unknown[]).length).toBe(2)
+
+    off()
+    key(el, { key: 'Enter' })
+    expect(seen).toHaveLength(3)
+  })
+
+  it('destroy removes the editor from the page', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el)
+    editor.destroy()
+    expect(el.querySelector('.ProseMirror')).toBeNull()
+  })
+})
+
+describe('saving and loading', () => {
+  const rich: DocJSON = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Title' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Hi ' }, { type: 'text', text: 'there', marks: [{ type: 'bold' }] }] },
+      { type: 'bullet_list', content: [{ type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] }] },
+      {
+        type: 'ordered_list',
+        attrs: { order: 3 },
+        content: [{ type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'two', marks: [{ type: 'italic' }] }] }] }],
+      },
+    ],
+  }
+  const html =
+    '<h2>Title</h2><p>Hi <strong>there</strong></p><ul><li><p>one</p></li></ul><ol start="3"><li><p><em>two</em></p></li></ol>'
+
+  it('getContent has a version field', () => {
+    const editor = createEditor(document.createElement('div'))
+    expect(editor.getContent()).toMatchObject({ version: 1, doc: { type: 'doc' } })
+  })
+
+  it('JSON round-trip: what you save is what you load', () => {
+    const editor = createEditor(document.createElement('div'))
+    editor.setContent(v(rich))
+    const saved = JSON.parse(JSON.stringify(editor.getContent())) // like saving to a database and reading it back
+    expect(saved).toEqual(v(rich))
+
+    const other = createEditor(document.createElement('div'), { content: saved })
+    expect(other.getContent()).toEqual(saved)
+  })
+
+  it('rejects an unknown or missing version', () => {
+    const editor = createEditor(document.createElement('div'))
+    expect(() => editor.setContent({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
+    expect(() => editor.setContent(rich as unknown as Content)).toThrow(/version/)
+  })
+
+  it('getHTML returns clean HTML', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { content: v(rich) })
+    expect(editor.getHTML()).toBe(html)
+    expect(el.querySelector('.ProseMirror')!.getAttribute('contenteditable')).toBe('true') // the screen has editor attributes...
+    expect(editor.getHTML()).not.toMatch(/class=|contenteditable|ProseMirror/) // ...the HTML does not
+  })
+
+  it('contentToHTML gives the same HTML as getHTML, without an editor', () => {
+    expect(contentToHTML(v(rich))).toBe(html)
+    expect(() => contentToHTML({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
+    expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
+  })
+
+  it('HTML round-trip: load HTML, get the same HTML and document back', () => {
+    const editor = createEditor(document.createElement('div'))
+    editor.setContent(html)
+    expect(editor.getHTML()).toBe(html)
+    expect(editor.getContent()).toEqual(v(rich))
+  })
+
+  it('HTML can be passed as the starting content, and <b>/<i> become bold/italic', () => {
+    const editor = createEditor(document.createElement('div'), { content: '<p><b>a</b><i>b</i></p>' })
+    expect(editor.getHTML()).toBe('<p><strong>a</strong><em>b</em></p>')
+  })
+
+  it('removes unsafe HTML on load: scripts, javascript: links, event handlers, styles, images', () => {
+    const editor = createEditor(document.createElement('div'))
+    editor.setContent(
+      '<p>Hi<script>alert(1)</script></p>' +
+        '<script>alert(2)</script>' +
+        '<p><a href="javascript:alert(3)" onclick="alert(4)">click me</a></p>' +
+        '<img src="x" onerror="alert(5)">' +
+        '<p style="color:red" onmouseover="alert(6)" class="x">plain</p>' +
+        '<iframe src="https://example.com"></iframe>' +
+        '<ol start="javascript:1"><li>item</li></ol>',
+    )
+    const out = editor.getHTML()
+    expect(out).toBe('<p>Hi</p><p>click me</p><p>plain</p><ol><li><p>item</p></li></ol>')
+    expect(out).not.toMatch(/script|alert|javascript|onclick|onerror|onmouseover|style|class|<a|<img|<iframe/)
+  })
+
+  it('loading HTML does not run scripts', () => {
+    const w = window as unknown as { hacked?: boolean }
+    const editor = createEditor(document.createElement('div'))
+    editor.setContent('<img src="x" onerror="window.hacked = true"><script>window.hacked = true</script><p>ok</p>')
+    expect(w.hacked).toBeUndefined()
+    expect(editor.getHTML()).toBe('<p>ok</p>')
+  })
+
+  it('empty or junk HTML gives one empty paragraph', () => {
+    const editor = createEditor(document.createElement('div'))
+    editor.setContent('')
+    expect(editor.getContent()).toEqual(v({ type: 'doc', content: [{ type: 'paragraph' }] }))
+    editor.setContent('<script>x</script>')
+    expect(editor.getHTML()).toBe('<p></p>')
+  })
+})
+
+describe('toolbar', () => {
+  const setup = (content?: DocJSON) => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { content: content && v(content) })
+    /** Find a dropdown option by its text ("Heading 2"), or another button by the start of its label ("Bold"). */
+    const button = (name: string) =>
+      ([...el.querySelectorAll('[role=menuitemradio]')].find((b) => b.textContent === name) ??
+        [...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith(name))) as HTMLButtonElement
+    const menu = () => el.querySelector('[role=menu]') as HTMLElement
+    const blocks = () => (editor.getContent().doc.content as Content[]).map((n) => n.type)
+    return { el, editor, button, menu, blocks }
+  }
+  const pressed = (b: HTMLButtonElement) => b.getAttribute('aria-pressed')
+  const checked = (b: HTMLButtonElement) => b.getAttribute('aria-checked')
+
+  it('shows the heading dropdown and icon buttons above the editor', () => {
+    const { el, menu } = setup()
+    const bar = el.firstElementChild!
+    expect(bar.getAttribute('role')).toBe('toolbar')
+    expect(bar.nextElementSibling!.classList.contains('ProseMirror')).toBe(true)
+
+    const icons = [...bar.querySelectorAll('.editor-button')]
+    expect(icons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Bold (Ctrl/Cmd+B)', 'Italic (Ctrl/Cmd+I)', 'Bullet list (Ctrl/Cmd+Shift+8)', 'Numbered list (Ctrl/Cmd+Shift+7)', 'Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)',
+    ])
+    icons.forEach((b) => expect(b.querySelector('svg')).not.toBeNull())
+    expect(bar.querySelectorAll('.editor-separator')).toHaveLength(3)
+
+    expect([...menu().querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Paragraph', 'Heading 1', 'Heading 2', 'Heading 3',
+    ])
+  })
+
+  it('marks Bold and Italic active when the cursor is in bold italic text', () => {
+    const { button } = setup({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi', marks: [{ type: 'bold' }, { type: 'italic' }] }] }],
+    })
+    expect(pressed(button('Bold'))).toBe('true')
+    expect(pressed(button('Italic'))).toBe('true')
+  })
+
+  it('Bold toggles its active state', () => {
+    const { button } = setup()
+    expect(pressed(button('Bold'))).toBe('false')
+    button('Bold').click()
+    expect(pressed(button('Bold'))).toBe('true')
+    button('Bold').click()
+    expect(pressed(button('Bold'))).toBe('false')
+  })
+
+  it('dropdown opens, sets a heading, closes, and shows the current style', () => {
+    const { editor, button, menu } = setup()
+    const toggle = button('Heading')
+    expect(toggle.textContent).toBe('Paragraph')
+    expect(menu().hidden).toBe(true)
+
+    toggle.click()
+    expect(menu().hidden).toBe(false)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+
+    button('Heading 2').click()
+    expect(editor.getContent().doc.content).toEqual([{ type: 'heading', attrs: { level: 2 } }])
+    expect(menu().hidden).toBe(true)
+    expect(toggle.textContent).toBe('Heading 2')
+    expect(checked(button('Heading 2'))).toBe('true')
+    expect(checked(button('Paragraph'))).toBe('false')
+
+    toggle.click()
+    button('Paragraph').click()
+    expect(editor.getContent().doc.content).toEqual([{ type: 'paragraph' }])
+    expect(toggle.textContent).toBe('Paragraph')
+  })
+
+  it('dropdown closes on Escape and on a click outside', () => {
+    const { el, button, menu } = setup()
+    button('Heading').click()
+    menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(menu().hidden).toBe(true)
+
+    button('Heading').click()
+    menu().dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) // inside: stays open
+    expect(menu().hidden).toBe(false)
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) // outside: closes
+    expect(menu().hidden).toBe(true)
+  })
+
+  it('list buttons make a list, switch its type, and remove it', () => {
+    const { button, blocks } = setup()
+    button('Bullet list (Ctrl/Cmd+Shift+8)').click()
+    expect(blocks()).toEqual(['bullet_list'])
+    expect(pressed(button('Bullet list (Ctrl/Cmd+Shift+8)'))).toBe('true')
+
+    button('Numbered list (Ctrl/Cmd+Shift+7)').click()
+    expect(blocks()).toEqual(['ordered_list'])
+    expect(pressed(button('Bullet list (Ctrl/Cmd+Shift+8)'))).toBe('false')
+    expect(pressed(button('Numbered list (Ctrl/Cmd+Shift+7)'))).toBe('true')
+
+    button('Numbered list (Ctrl/Cmd+Shift+7)').click()
+    expect(blocks()).toEqual(['paragraph'])
+  })
+
+  it('Ctrl/Cmd+Shift+8 / 7 make a bullet / numbered list (as in Google Docs), whatever the keyboard layout', () => {
+    const { el, blocks } = setup()
+    const key = (box: HTMLElement, init: KeyboardEventInit) => box.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+    const shiftDigit = (digit: number, k: string) => key(el, { key: k, code: `Digit${digit}`, keyCode: 48 + digit, ctrlKey: true, shiftKey: true })
+    shiftDigit(8, '*') // US layout: Shift+8 types *
+    expect(blocks()).toEqual(['bullet_list'])
+    shiftDigit(7, '7') // French layout: the digit needs Shift
+    expect(blocks()).toEqual(['ordered_list'])
+    shiftDigit(7, '&')
+    expect(blocks()).toEqual(['paragraph'])
+    el.remove()
+    // German layout: Shift+7 types '/', so Ctrl+Shift+7 is Numbered list there, not the shortcuts help.
+    const de = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(de, { features: { shortcutHelp: true } })
+    key(de, { key: '/', code: 'Digit7', keyCode: 55, ctrlKey: true, shiftKey: true })
+    expect((editor.getContent().doc.content as Content[])[0].type).toBe('ordered_list')
+    expect(de.querySelector('.editor-shortcuts')).toBeNull()
+    de.remove()
+  })
+
+  it('list button on a heading turns it into a list item (one undo step)', () => {
+    const { editor, button, blocks } = setup({
+      type: 'doc',
+      content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Title' }] }],
+    })
+    expect(button('Bullet list (Ctrl/Cmd+Shift+8)').disabled).toBe(false)
+    button('Bullet list (Ctrl/Cmd+Shift+8)').click()
+    expect(editor.getContent().doc.content).toEqual([
+      { type: 'bullet_list', content: [{ type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Title' }] }] }] },
+    ])
+    expect(button('Heading').textContent).toBe('Paragraph')
+
+    button('Undo').click()
+    expect(blocks()).toEqual(['heading'])
+  })
+
+  it('heading option inside a list item takes the line out of the list (one undo step)', () => {
+    const { editor, button, blocks } = setup({
+      type: 'doc',
+      content: [{ type: 'bullet_list', content: [{ type: 'list_item', content: [{ type: 'paragraph' }] }] }],
+    })
+    expect(button('Heading').disabled).toBe(false)
+    button('Heading 2').click()
+    expect(editor.getContent().doc.content).toEqual([{ type: 'heading', attrs: { level: 2 } }])
+
+    button('Undo').click()
+    expect(blocks()).toEqual(['bullet_list'])
+  })
+
+  it('dropdown works with the keyboard', () => {
+    const { el, button, menu } = setup()
+    document.body.append(el) // focus only works on elements in the page
+    const key = (k: string) =>
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+    const focused = () => document.activeElement?.textContent
+    const toggle = button('Heading')
+
+    toggle.focus()
+    key('ArrowDown') // opens, focus on the current style
+    expect(menu().hidden).toBe(false)
+    expect(focused()).toBe('Paragraph')
+
+    key('ArrowDown')
+    expect(focused()).toBe('Heading 1')
+    key('End')
+    expect(focused()).toBe('Heading 3')
+    key('ArrowDown') // wraps around
+    expect(focused()).toBe('Paragraph')
+    key('ArrowUp') // wraps around
+    expect(focused()).toBe('Heading 3')
+    key('Home')
+    expect(focused()).toBe('Paragraph')
+
+    key('Escape') // closes, focus back on the dropdown button
+    expect(menu().hidden).toBe(true)
+    expect(document.activeElement).toBe(toggle)
+
+    key('ArrowUp')
+    expect(menu().hidden).toBe(false)
+    key('Tab') // leaving the menu closes it
+    expect(menu().hidden).toBe(true)
+    el.remove()
+  })
+
+  it('a mouse click opens the dropdown without moving focus; a keyboard press (Enter/Space) focuses the current option', () => {
+    const { el, button, menu } = setup()
+    document.body.append(el)
+    const toggle = button('Heading')
+    toggle.focus()
+    toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })) // mouse: detail = number of clicks
+    expect(menu().hidden).toBe(false)
+    expect(document.activeElement).toBe(toggle) // no focus ring jumps onto an option
+    toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(menu().hidden).toBe(true)
+    toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })) // Enter / Space: detail = 0
+    expect(document.activeElement?.textContent).toBe('Paragraph')
+    el.remove()
+  })
+
+  it('Tab indents a list item, Shift+Tab outdents it', () => {
+    const item = { type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] }
+    const { el, editor } = setup({ type: 'doc', content: [{ type: 'bullet_list', content: [item] }] })
+    const key = (init: KeyboardEventInit) =>
+      el.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+    const topItems = () => ((editor.getContent().doc.content as Content[])[0].content as Content[]).length
+
+    key({ key: 'Enter' }) // two items now, cursor in the second
+    expect(topItems()).toBe(2)
+    key({ key: 'Tab' }) // second becomes a sub-item of the first
+    expect(topItems()).toBe(1)
+    key({ key: 'Tab', shiftKey: true })
+    expect(topItems()).toBe(2)
+  })
+
+  it('Undo/Redo are disabled until there is something to undo/redo', () => {
+    const { button, blocks } = setup()
+    expect(button('Undo').disabled).toBe(true)
+    expect(button('Redo').disabled).toBe(true)
+
+    button('Heading 1').click()
+    expect(button('Undo').disabled).toBe(false)
+
+    button('Undo').click()
+    expect(blocks()).toEqual(['paragraph'])
+    expect(button('Redo').disabled).toBe(false)
+
+    button('Redo').click()
+    expect(blocks()).toEqual(['heading'])
+  })
+
+  it('toolbar clicks call onChange', () => {
+    const { editor, button } = setup()
+    const seen: Content[] = []
+    editor.onChange((c) => seen.push(c))
+    button('Heading 3').click()
+    button('Undo').click()
+    expect(seen).toHaveLength(2)
+  })
+
+  it('Enter in a list item adds a new item; Enter in an empty item leaves the list', () => {
+    const item = { type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] }
+    const { el, editor, blocks } = setup({ type: 'doc', content: [{ type: 'bullet_list', content: [item] }] })
+    const enter = () =>
+      el.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+    enter() // cursor is at the start of "one": splits into an empty item + "one"
+    const list = (editor.getContent().doc.content as Content[])[0]
+    expect((list.content as Content[]).length).toBe(2)
+
+    editor.setContent(v({ type: 'doc', content: [{ type: 'bullet_list', content: [{ type: 'list_item', content: [{ type: 'paragraph' }] }] }] }))
+    enter()
+    expect(blocks()).toEqual(['paragraph'])
+  })
+
+  it('destroy removes the toolbar too', () => {
+    const { el, editor } = setup()
+    editor.destroy()
+    expect(el.innerHTML).toBe('')
+  })
+})
+
+describe('configuration', () => {
+  const labels = (el: HTMLElement) => [...el.querySelectorAll('.editor-toolbar .editor-button, .editor-toolbar .editor-dropdown-toggle')].map((b) => b.getAttribute('aria-label'))
+  const heading = (level: number) => v({ type: 'doc', content: [{ type: 'heading', attrs: { level }, content: [{ type: 'text', text: 'T' }] }] })
+  const ctrl = (el: HTMLElement, k: string) => key(el, { key: k, ctrlKey: true })
+
+  it('heading: false and lists: false remove them everywhere (comment box)', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { features: { heading: false, lists: false } })
+    expect(labels(el)).toEqual(['Bold (Ctrl/Cmd+B)', 'Italic (Ctrl/Cmd+I)', 'Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)'])
+    expect(el.querySelectorAll('.editor-separator')).toHaveLength(1)
+    expect(() => editor.setContent(heading(1))).toThrow() // saved JSON with a turned-off feature is rejected
+    editor.setContent('<h1>Title</h1><ul><li>one</li></ul>') // HTML is cleaned: text kept as paragraphs
+    expect(editor.getHTML()).toBe('<p>Title</p><p>one</p>')
+  })
+
+  it('heading: { levels } allows only those levels', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { features: { heading: { levels: [1, 2] } } })
+    expect([...el.querySelectorAll('[role=menuitemradio]')].map((b) => b.textContent)).toEqual(['Paragraph', 'Heading 1', 'Heading 2'])
+    expect(() => editor.setContent(heading(3))).toThrow()
+    editor.setContent('<h2>a</h2><h3>b</h3>')
+    expect(editor.getHTML()).toBe('<h2>a</h2><p>b</p>')
+  })
+
+  it('bold: false removes the button, the shortcut and bold from loaded HTML', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { features: { bold: false }, content: '<p><b>a</b><i>b</i></p>' })
+    expect(labels(el)).not.toContain('Bold (Ctrl/Cmd+B)')
+    expect(editor.getHTML()).toBe('<p>a<em>b</em></p>')
+    ctrl(el, 'b')
+    expect(editor.getHTML()).toBe('<p>a<em>b</em></p>')
+  })
+
+  it('history: false removes Undo/Redo', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { features: { history: false }, content: v(doc) })
+    expect(labels(el)).not.toContain('Undo (Ctrl/Cmd+Z)')
+    key(el, { key: 'Enter' })
+    ctrl(el, 'z')
+    expect((editor.getContent().doc.content as unknown[]).length).toBe(2) // not undone
+  })
+
+  it('toolbar: false hides the toolbar, shortcuts still work', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { toolbar: false, content: v(doc) })
+    expect(el.querySelector('.editor-toolbar')).toBeNull()
+    expect(el.querySelector('.ProseMirror.editor-content')).not.toBeNull() // still gets our box and spacing styles
+    key(el, { key: 'Enter' })
+    ctrl(el, 'z')
+    expect(editor.getContent()).toEqual(v(doc))
+  })
+
+  it('every feature with a button off: no empty toolbar (the text keeps its box); a list naming an off button still throws', () => {
+    const off = { heading: false, bold: false, italic: false, lists: false, history: false } as const
+    const el = document.createElement('div')
+    createEditor(el, { features: off, content: '<p>a</p>' })
+    expect(el.querySelector('.editor-toolbar')).toBeNull()
+    expect(el.querySelector('.ProseMirror.editor-content')).not.toBeNull()
+    expect(() => createEditor(document.createElement('div'), { features: off, toolbar: ['bold'] })).toThrow(/bold/)
+  })
+
+  it('toolbar: [...] sets the buttons and their order; left-out buttons still work by shortcut', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { toolbar: ['undo', 'redo', '|', '|', 'italic', 'heading', '|'], content: '<p>a</p>' })
+    const bar = el.querySelector('.editor-toolbar')!
+    expect([...bar.children].map((c) => c.getAttribute('aria-label') ?? c.className)).toEqual([
+      'Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)', 'editor-separator', 'Italic (Ctrl/Cmd+I)', 'editor-dropdown editor-dropdown-heading',
+    ]) // double and trailing separators are dropped
+    key(el, { key: 'a', ctrlKey: true }) // select all
+    ctrl(el, 'b') // no Bold button, but the feature is on
+    expect(editor.getHTML()).toBe('<p><strong>a</strong></p>')
+  })
+
+  it('toolbar: one row; what does not fit goes into the More panel (wrap: true wraps instead from 600px wide)', () => {
+    // Fake layout: the bar is 200px wide (then 700px), each control 40px, side by side.
+    vi.stubGlobal('ResizeObserver', class { constructor(private cb: () => void) {} observe() { this.cb() } disconnect() {} })
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => (cb(), 1))
+    let barWidth = 200
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('editor-toolbar')) return { right: barWidth, width: barWidth } as DOMRect
+      return { right: ([...(this.parentElement?.children ?? [])].indexOf(this) + 1) * 40, width: 40 } as DOMRect
+    })
+    try {
+      const toolbar: ToolbarItem[] = ['undo', 'redo', '|', 'bold', 'italic', '|', 'heading']
+      const el = document.createElement('div')
+      createEditor(el, { toolbar: { items: toolbar } })
+      const bar = el.querySelector('.editor-toolbar')!
+      const names = (parent: Element) => [...parent.children].map((c) => c.getAttribute('aria-label') ?? c.className)
+      expect(names(bar)).toEqual(['Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)', 'editor-more'])
+      const panel = bar.querySelector('.editor-more-panel') as HTMLElement
+      expect(names(panel)).toEqual(['editor-separator', 'Bold (Ctrl/Cmd+B)', 'Italic (Ctrl/Cmd+I)', 'editor-separator', 'editor-dropdown editor-dropdown-heading'])
+      const more = bar.querySelector<HTMLButtonElement>('.editor-more-toggle')!
+      expect(panel.hidden).toBe(true)
+      more.click()
+      expect([panel.hidden, more.getAttribute('aria-expanded')]).toEqual([false, 'true'])
+      panel.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(panel.hidden).toBe(true)
+
+      // wrap: true on a narrow (phone) bar is one row with ⋮ too; from 600px wide it wraps, with no ⋮.
+      const narrow = document.createElement('div')
+      createEditor(narrow, { toolbar: { items: toolbar, wrap: true } })
+      expect(names(narrow.querySelector('.editor-toolbar')!)).toEqual(['Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)', 'editor-more'])
+      barWidth = 700
+      const wide = document.createElement('div')
+      createEditor(wide, { toolbar: { items: toolbar, wrap: true } })
+      const wideBar = wide.querySelector('.editor-toolbar')!
+      expect(wideBar.classList.contains('editor-toolbar-row')).toBe(false)
+      expect((wideBar.querySelector('.editor-more') as HTMLElement).hidden).toBe(true)
+      expect(wideBar.querySelectorAll('.editor-more-panel > *')).toHaveLength(0)
+    } finally {
+      rect.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('toolbar item for a turned-off feature is an error', () => {
+    const create = (toolbar: ToolbarItem[]) => () => createEditor(document.createElement('div'), { features: { lists: false }, toolbar })
+    expect(create(['bulletList'])).toThrow(/bulletList/)
+    expect(create(['bold', 'link' as 'bold'])).toThrow(/link/)
+  })
+
+  it('rejects an invalid config', () => {
+    const create = (features: object) => () => createEditor(document.createElement('div'), { features })
+    expect(create({ heading: { levels: [7] } })).toThrow(/heading level/)
+    expect(create({ heading: {} })).toThrow(/heading must be/)
+    expect(create({ underlin: true })).toThrow(/Unknown feature "underlin"/) // typos show up right away
+  })
+})
+
+describe('a line to type on after the last block', () => {
+  const YT = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+  const setup = (content: Content) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { features: { video: true }, content })
+    const changes: Content[] = []
+    editor.onChange((c) => changes.push(c))
+    const pm = el.querySelector<HTMLElement>('.ProseMirror')!
+    return { el, editor, pm, changes, done: () => (editor.destroy(), el.remove()) }
+  }
+  const endsWithVideo = v({ type: 'doc', content: [{ type: 'video', attrs: { src: YT } }] })
+
+  it('↓ on a video at the end adds an empty paragraph and moves the cursor there', () => {
+    const { el, editor, changes, done } = setup(endsWithVideo) // the video starts selected (nothing else to select)
+    key(el, { key: 'ArrowDown' })
+    expect(editor.getHTML()).toMatch(/<\/figure><p><\/p>$/)
+    expect(changes).toHaveLength(1)
+    key(el, { key: 'ArrowDown' }) // already a line: nothing more
+    expect(changes).toHaveLength(1)
+    done()
+  })
+
+  it('a click below the last block adds the line; not when the document already ends with text', () => {
+    const { pm, editor, done } = setup(endsWithVideo)
+    pm.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientY: 500 }))
+    expect(editor.getHTML()).toMatch(/<\/figure><p><\/p>$/)
+    pm.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientY: 500 }))
+    expect(editor.getHTML().match(/<p>/g)).toHaveLength(1)
+    done()
+  })
+})
+
+describe('the container is the editor box', () => {
+  it('gets the editor-root class (for the fill-and-scroll layout); destroy() takes it away again', () => {
+    const el = document.createElement('div')
+    el.className = 'mine'
+    const editor = createEditor(el)
+    expect(el.className).toBe('mine editor-root')
+    editor.destroy()
+    expect(el.className).toBe('mine')
+  })
+})
+
+describe('theme (light / dark)', () => {
+  it('sets data-theme on the element; destroy() puts back what the app had; no option = no attribute', () => {
+    const el = document.createElement('div')
+    el.dataset.theme = 'app'
+    const editor = createEditor(el, { theme: 'dark' })
+    expect(el.dataset.theme).toBe('dark')
+    editor.destroy()
+    expect(el.dataset.theme).toBe('app')
+    const plain = document.createElement('div')
+    createEditor(plain)
+    expect(plain.hasAttribute('data-theme')).toBe(false)
+  })
+
+  it('rejects an unknown theme', () => {
+    expect(() => createEditor(document.createElement('div'), { theme: 'blue' as never })).toThrow(/theme/)
+  })
+
+  // The stylesheet: colours only in the theme block, and readable text (WCAG AA) in both themes
+  const css = readFileSync('src/style.css', 'utf8') // tests run from the package folder
+  const block = css.slice(css.indexOf(':where(.editor-root, :not'), css.indexOf('}', css.indexOf(':where(.editor-root, :not')))
+  const vars = Object.fromEntries([...block.matchAll(/--re-([\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]))
+
+  it('has no colour outside the theme block, and uses only variables it defines', () => {
+    expect(css.replace(block, '').replace(/\/\*[^]*?\*\//g, '').match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi)).toBeNull()
+    const used = new Set([...css.matchAll(/var\(--re-([\w-]+)\)/g)].map((m) => m[1]))
+    expect([...used].filter((name) => !(name in vars) && name !== 'color')).toEqual([]) // --re-color: set by the app only
+  })
+
+  it('--re-color: one brand colour gives readable accent, button and link shades in both themes (white text readable on it)', () => {
+    /** A --re-color-* shade for one theme, worked out like the browser does (color-mix in srgb = a plain mix). */
+    const shade = (name: string, color: number[], dark: boolean) => {
+      const value = vars[`color-${name}`]
+      let part = value
+      if (value.startsWith('light-dark(')) {
+        const inner = value.slice(11, -1)
+        let depth = 0
+        const comma = [...inner].findIndex((ch) => ((depth += ch === '(' ? 1 : ch === ')' ? -1 : 0), ch === ',' && depth === 0))
+        part = dark ? inner.slice(comma + 1).trim() : inner.slice(0, comma)
+      }
+      const m = part.match(/color-mix\(in srgb, var\(--re-color\) (\d+)%, (#\w+)\)/)
+      if (!m) return color // var(--re-color) itself
+      const other = m[2].length === 4 ? m[2].replace(/\w/g, (c) => c + c) : m[2]
+      return mix(color, [1, 3, 5].map((i) => parseInt(other.slice(i, i + 2), 16)), Number(m[1]) / 100)
+    }
+    for (const hex of ['#c23a57', '#4a6ad0', '#1e7d45', '#e0245e', '#6b7385']) {
+      const color = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+      for (const dark of [false, true]) {
+        const s = (name: string) => shade(name, color, dark)
+        const bg = rgb('bg', dark)
+        const checks: [string, number, number][] = [
+          ['accent-text on accent-soft', contrast(s('accent-text'), s('accent-soft')), 4.5],
+          ['on-primary on primary', contrast(rgb('on-primary', dark), s('primary')), 4.5],
+          ['on-primary on primary-hover', contrast(rgb('on-primary', dark), s('primary-hover')), 4.5],
+          ['link on bg', contrast(s('link'), bg), 4.5],
+          ['accent on bg', contrast(s('accent'), bg), 3],
+        ]
+        for (const [what, ratio, min] of checks) expect([hex, dark, what, ratio >= min]).toEqual([hex, dark, what, true])
+      }
+    }
+  })
+
+  /** One theme's value of a variable, as [r, g, b]. */
+  const rgb = (name: string, dark: boolean): number[] => {
+    const value = vars[name].match(/light-dark\((#\w+), (#\w+)\)/)?.[dark ? 2 : 1] ?? vars[name]
+    const hex = value.length === 4 ? value.replace(/\w/g, (c) => c + c) : value
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  }
+  const mix = (a: number[], b: number[], share: number) => a.map((x, i) => x * share + b[i] * (1 - share))
+  const luminance = (c: number[]) => {
+    const [r, g, b] = c.map((x) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a: number[], b: number[]) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  for (const dark of [false, true]) {
+    it(`text is readable in the ${dark ? 'dark' : 'light'} theme (4.5:1; 3:1 for field borders and focus rings)`, () => {
+      const c = (name: string) => rgb(name, dark)
+      const text: [string, number[], number[]][] = [
+        ...['bg', 'surface', 'subtle-bg', 'hover', 'match', 'match-current'].map((bg): [string, number[], number[]] => [`text on ${bg}`, c('text'), c(bg)]),
+        ['text-muted on bg', c('text-muted'), c('bg')],
+        ['text-muted on surface', c('text-muted'), c('surface')],
+        ['placeholder (text-faint) on bg', c('text-faint'), c('bg')],
+        ['link on bg', c('link'), c('bg')],
+        ['danger on bg', c('danger'), c('bg')],
+        ['danger on danger-bg', c('danger'), c('danger-bg')],
+        ['danger on surface (limit counter)', c('danger'), c('surface')],
+        ['warning on surface (limit counter)', c('warning'), c('surface')],
+        ['accent-text on accent-soft', c('accent-text'), c('accent-soft')],
+        ['on-primary on primary', c('on-primary'), c('primary')],
+        ['on-primary on primary-hover', c('on-primary'), c('primary-hover')],
+        ['mention chip', mix(c('mention-color'), c('text'), 0.65), mix(c('mention-color'), c('bg'), 0.14)],
+        ...['info', 'tip', 'warning', 'error'].map((kind): [string, number[], number[]] => [`text on the ${kind} callout`, c('text'), c(`callout-${kind}-bg`)]),
+      ]
+      for (const [what, fg, bg] of text) expect([what, contrast(fg, bg) >= 4.5]).toEqual([what, true])
+      for (const kind of ['info', 'tip', 'warning', 'error']) expect([kind, contrast(c(`callout-${kind}`), c(`callout-${kind}-bg`)) >= 3]).toEqual([kind, true]) // icon and border
+      for (const name of ['input-border', 'accent']) expect([name, contrast(c(name), c('bg')) >= 3]).toEqual([name, true])
+    })
+  }
+})
+
+describe('paste as plain text (Ctrl/Cmd+Shift+V, paste: { plainText })', () => {
+  const HTML = '<p><b>Bold</b> and <a href="https://x.io">a link</a><img src="https://x.io/a.png"></p><p>Second</p>'
+  const TEXT = 'Bold and https://x.io\nSecond\n\nThird'
+  /** A paste as the browser sends it: HTML, its text and any files. */
+  const paste = (el: HTMLElement, files: File[] = []) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { types: ['text/html', 'text/plain'], files, getData: (type: string) => (type === 'text/html' ? HTML : type === 'text/plain' ? TEXT : '') } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+  }
+  const shortcut = (el: HTMLElement) => key(el, { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true })
+  const setup = (options: Parameters<typeof createEditor>[1] = {}) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p></p>', ...options, features: { link: true, autoLink: true, image: true, ...options.features } })
+    el.querySelector<HTMLElement>('.ProseMirror')!.focus()
+    return { el, editor }
+  }
+  const PLAIN = '<p>Bold and https://x.io</p><p>Second</p><p>Third</p>'
+
+  it('a normal paste keeps the formatting', () => {
+    const { el, editor } = setup()
+    paste(el)
+    expect(editor.getHTML()).toMatch(/<strong>Bold<\/strong>.*<a href="https:\/\/x.io"/)
+    el.remove()
+  })
+
+  it('Ctrl/Cmd+Shift+V pastes only the text: each line a paragraph, no styles, links or pictures', () => {
+    const { el, editor } = setup()
+    shortcut(el)
+    paste(el)
+    expect(editor.getHTML()).toBe(PLAIN)
+    el.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Shift', keyCode: 16 })) // keys let go
+    paste(el) // the next paste (no shortcut) is a normal one again
+    expect(editor.getHTML()).toContain('<strong>Bold</strong>')
+    el.remove()
+  })
+
+  it('Ctrl/Cmd+Shift+V with a copied picture inserts no picture (the upload is not called)', () => {
+    const upload = vi.fn(async () => ({ url: 'https://x.io/b.png' }))
+    const { el, editor } = setup({ features: { image: { upload } } })
+    shortcut(el)
+    paste(el, [new File(['x'], 'a.png', { type: 'image/png' })])
+    expect(upload).not.toHaveBeenCalled()
+    expect(editor.getHTML()).toBe(PLAIN)
+    el.remove()
+  })
+
+  it('a click between the shortcut and the paste makes it a normal paste (Safari fires no paste for Cmd+Shift+V)', () => {
+    const { el, editor } = setup()
+    shortcut(el)
+    el.querySelector('.ProseMirror')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    paste(el)
+    expect(editor.getHTML()).toContain('<strong>Bold</strong>')
+    el.remove()
+  })
+
+  it('paste: { plainText: true } makes every paste plain text', () => {
+    const { el, editor } = setup({ paste: { plainText: true } })
+    paste(el)
+    expect(editor.getHTML()).toBe(PLAIN)
+    el.remove()
+  })
+
+  it('in a code block the text goes in as it is, line breaks included', () => {
+    const { el, editor } = setup({ paste: { plainText: true }, content: '<pre><code>x</code></pre>', features: { codeBlock: true } })
+    paste(el)
+    expect(editor.getContent().doc.content![0].content![0].text).toBe(TEXT + 'x')
+    el.remove()
+  })
+
+  it('does nothing in read-only', () => {
+    const { el, editor } = setup({ paste: { plainText: true } })
+    editor.setEditable(false)
+    paste(el)
+    expect(editor.getHTML()).toBe('<p></p>')
+    el.remove()
+  })
+
+  it('rejects a bad paste option', () => {
+    expect(() => createEditor(document.createElement('div'), { paste: true as never })).toThrow(/paste/)
+    expect(() => createEditor(document.createElement('div'), { paste: { plainText: 'yes' as never } })).toThrow(/paste/)
+  })
+})
+
+describe('dropped files: the browser never opens them', () => {
+  /** A drop (or dragover) of files as the browser sends it. */
+  const drag = (target: Element, files: File[], type = 'drop') => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperties(event, {
+      dataTransfer: { value: { files, types: ['Files'], getData: () => '', dropEffect: 'copy' } },
+      clientX: { value: 10 },
+      clientY: { value: 10 },
+    })
+    target.dispatchEvent(event)
+    return event as Event & { dataTransfer: { dropEffect: string } }
+  }
+  const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+  const png = new File(['x'], 'b.png', { type: 'image/png' })
+  const setup = (options: Parameters<typeof createEditor>[1] = {}) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p>Text</p>', ...options })
+    return { el, editor, text: el.querySelector('.ProseMirror')!, messages: () => [...el.querySelectorAll('.editor-upload-failed')].map((m) => m.textContent) }
+  }
+
+  it('a file no feature takes: "not allowed" in the text (× closes it), the document is unchanged', () => {
+    const { el, editor, text, messages } = setup()
+    expect(drag(text, [pdf]).defaultPrevented).toBe(true)
+    expect(messages()).toEqual(["Can't add a.pdf: this file type isn't allowed×"])
+    expect(editor.getHTML()).toBe('<p>Text</p>')
+    el.querySelector<HTMLElement>('.editor-upload-dismiss')!.click()
+    expect(messages()).toEqual([])
+    el.remove()
+  })
+
+  it('several files: each goes to the feature that takes it, the others get the message', () => {
+    const upload = vi.fn(() => new Promise<{ url: string }>(() => {}))
+    const { el, text, messages } = setup({ features: { image: { upload } } })
+    drag(text, [png, pdf])
+    expect(upload).toHaveBeenCalledWith(png, expect.any(Function))
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(messages()).toEqual(["Can't add a.pdf: this file type isn't allowed×"])
+    el.remove()
+  })
+
+  it('over the toolbar or a read-only text: "not allowed" pointer, nothing happens', () => {
+    const { el, editor, text, messages } = setup()
+    const toolbar = el.querySelector('.editor-toolbar')!
+    const over = drag(toolbar, [pdf], 'dragover')
+    expect([over.defaultPrevented, over.dataTransfer.dropEffect]).toEqual([true, 'none'])
+    expect(drag(toolbar, [pdf]).defaultPrevented).toBe(true)
+    editor.setEditable(false)
+    expect(drag(text, [pdf]).defaultPrevented).toBe(true)
+    expect(messages()).toEqual([])
+    expect(editor.getHTML()).toBe('<p>Text</p>')
+    el.remove()
+  })
+
+  it('dragging text (no files) over the toolbar is left alone', () => {
+    const { el } = setup()
+    const event = new Event('dragover', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: { files: [], types: ['text/plain'] } })
+    el.querySelector('.editor-toolbar')!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+    el.remove()
+  })
+})
+
+describe('events and state: onFocus, onBlur, isEmpty, isDirty, markClean', () => {
+  /** An edit like a user's: a plain-text paste at the cursor. */
+  const typeText = (el: HTMLElement, text: string) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { types: ['text/plain'], files: [], getData: (t: string) => (t === 'text/plain' ? text : '') } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+  }
+  const tick = () => new Promise((done) => setTimeout(done))
+
+  it('isEmpty: true only for a single empty paragraph', () => {
+    const editor = createEditor(document.createElement('div'))
+    expect(editor.isEmpty()).toBe(true)
+    for (const html of ['<p>x</p>', '<h1></h1>', '<p></p><p></p>', '<ul><li><p></p></li></ul>']) {
+      editor.setContent(html)
+      expect([html, editor.isEmpty()]).toEqual([html, false])
+    }
+  })
+
+  it('isDirty: after an edit; clean again when the text is back to what was loaded; markClean and setContent reset it', () => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p>Hi</p>' })
+    expect(editor.isDirty()).toBe(false)
+    typeText(el, '!')
+    expect(editor.isDirty()).toBe(true)
+    ;[...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Undo (Ctrl/Cmd+Z)')!.click()
+    expect([editor.getHTML(), editor.isDirty()]).toEqual(['<p>Hi</p>', false])
+    typeText(el, '?')
+    editor.markClean()
+    expect(editor.isDirty()).toBe(false)
+    typeText(el, '?')
+    editor.setContent('<p>New</p>')
+    expect(editor.isDirty()).toBe(false)
+    el.remove()
+  })
+
+  it('onFocus / onBlur: once when the focus comes in and once when it leaves the whole editor, not while it moves inside', async () => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const outside = document.body.appendChild(document.createElement('input'))
+    const editor = createEditor(el, { features: { link: true } })
+    const log: string[] = []
+    editor.onFocus(() => log.push('focus'))
+    const stop = editor.onBlur(() => log.push('blur'))
+    el.querySelector<HTMLElement>('.ProseMirror')!.focus()
+    await tick()
+    el.querySelector<HTMLElement>('.editor-toolbar button')!.focus() // the toolbar is still the editor
+    await tick()
+    el.querySelector<HTMLElement>('.ProseMirror')!.focus()
+    await tick()
+    outside.focus()
+    await tick()
+    expect(log).toEqual(['focus', 'blur'])
+    stop() // the remover works
+    el.querySelector<HTMLElement>('.ProseMirror')!.focus()
+    await tick()
+    outside.focus()
+    await tick()
+    expect(log).toEqual(['focus', 'blur', 'focus'])
+    editor.destroy()
+    el.remove()
+    outside.remove()
+  })
+
+  it('getText: one line per block, line breaks and mentions as text, images left out', () => {
+    const editor = createEditor(document.createElement('div'), {
+      features: { image: true, mentions: [{ id: 'u1', label: 'Ada' }] },
+      content: '<h1>Title</h1><p>One<br>two <b>bold</b></p><ul><li><p>a</p></li><li><p>b</p></li></ul><p>Hi <span data-mention="u1" data-trigger="@">@Ada</span><img src="https://x.io/a.png"></p>',
+    })
+    expect(editor.getText()).toBe('Title\nOne\ntwo bold\na\nb\nHi @Ada')
+    editor.setContent('<p></p>')
+    expect(editor.getText()).toBe('')
+  })
+
+  it('onChange { wait }: one call with the latest content once edits pause; made before setContent loads and on destroy; removable', () => {
+    vi.useFakeTimers()
+    try {
+      const el = document.body.appendChild(document.createElement('div'))
+      const editor = createEditor(el, { content: '<p>Hi</p>' })
+      const saved: string[] = []
+      const text = (c: Content) => JSON.stringify(c).match(/"text":"([^"]*)"/g)!.join('')
+      editor.onChange((c) => saved.push(text(c)), { wait: 1000 })
+      typeText(el, 'a')
+      vi.advanceTimersByTime(600)
+      typeText(el, 'b') // within the wait: starts it again
+      vi.advanceTimersByTime(600)
+      expect(saved).toEqual([])
+      vi.advanceTimersByTime(400)
+      expect(saved).toEqual(['"text":"abHi"']) // once, the latest
+      typeText(el, 'c')
+      editor.setContent('<p>Other</p>') // the waiting call is made first, with the old content; loading itself is no edit
+      expect(saved).toEqual(['"text":"abHi"', '"text":"abcHi"'])
+      vi.advanceTimersByTime(2000)
+      expect(saved.length).toBe(2)
+      typeText(el, 'd')
+      editor.destroy() // a pending auto-save still happens
+      expect(saved).toEqual(['"text":"abHi"', '"text":"abcHi"', '"text":"dOther"'])
+      el.remove()
+
+      const el2 = document.body.appendChild(document.createElement('div'))
+      const editor2 = createEditor(el2)
+      const calls: unknown[] = []
+      const stop = editor2.onChange((c) => calls.push(c), { wait: 500 })
+      typeText(el2, 'x')
+      stop() // removing the listener cancels a waiting call
+      vi.advanceTimersByTime(1000)
+      editor2.destroy()
+      expect(calls).toEqual([])
+      el2.remove()
+      for (const wait of [-1, Infinity, NaN, '1000']) expect(() => createEditor(document.createElement('div')).onChange(() => {}, { wait: wait as number })).toThrow(/wait/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('read-only (setEditable)', () => {
+  it('false: not editable, editing buttons disabled, shortcuts do nothing; true: back to normal', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { content: '<p>ab</p>' })
+    const pm = el.querySelector('.ProseMirror')!
+    const bold = el.querySelector<HTMLButtonElement>('button[aria-label^="Bold"]')!
+    editor.setEditable(false)
+    expect(pm.getAttribute('contenteditable')).toBe('false')
+    expect([...el.querySelectorAll<HTMLButtonElement>('.editor-toolbar button')].every((b) => b.disabled)).toBe(true)
+    key(el, { key: 'a', ctrlKey: true })
+    key(el, { key: 'b', ctrlKey: true })
+    expect(editor.getHTML()).toBe('<p>ab</p>')
+    editor.setEditable(true)
+    expect(pm.getAttribute('contenteditable')).toBe('true')
+    expect(bold.disabled).toBe(false)
+  })
+})
+
+describe('popups stay inside the editor box (or the window when it is too small)', () => {
+  // jsdom has no layout: give the window a height, the button a place and the menu a content height.
+  const place = (el: Element, top: number, bottom: number) => (el.getBoundingClientRect = () => ({ top, bottom, height: bottom - top, left: 10, right: 90 }) as DOMRect)
+  const tall = (el: Element, height: number) => Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => height })
+  const open = (toggle: HTMLButtonElement) => toggle.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+  const setup = (features: object = { fontFamily: true }) => {
+    vi.stubGlobal('innerHeight', 400)
+    const el = document.createElement('div')
+    document.body.append(el)
+    createEditor(el, { features })
+    return el
+  }
+
+  it('a long menu near the bottom opens upward, capped at 70% of the window; it scrolls inside', () => {
+    const el = setup()
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 350, 380)
+    tall(menu, 500)
+    open(toggle)
+    expect(menu.classList.contains('editor-popup-up')).toBe(true)
+    expect(menu.style.maxHeight).toBe('280px') // room above: 342px; 70% of 400: 280px
+    vi.unstubAllGlobals()
+  })
+
+  it('a short menu with room below opens downward, capped at the room it has', () => {
+    const el = setup()
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 100, 130)
+    tall(menu, 200)
+    open(toggle)
+    expect(menu.classList.contains('editor-popup-up')).toBe(false)
+    expect(menu.style.maxHeight).toBe('262px') // 400 - 130 - 8
+    vi.unstubAllGlobals()
+  })
+
+  it('inside the editor box when it leaves enough room (about 2 items)', () => {
+    const el = setup()
+    place(el, 0, 300) // the editor box
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 40, 70)
+    tall(menu, 500)
+    open(toggle)
+    expect(menu.classList.contains('editor-popup-up')).toBe(false)
+    expect(menu.style.maxHeight).toBe('226px') // editor bottom 300 - 4 - button bottom 70
+    vi.unstubAllGlobals()
+  })
+
+  it('a small editor box with room for 2–3 items: still inside it', () => {
+    const el = setup()
+    place(el, 0, 180)
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 40, 76)
+    tall(menu, 500)
+    open(toggle)
+    expect(menu.style.maxHeight).toBe('100px') // editor bottom 180 - 4 - 76
+    vi.unstubAllGlobals()
+  })
+
+  it('an editor box with room for less than 2 items: the window instead, so the menu stays usable', () => {
+    const el = setup()
+    place(el, 0, 150)
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 40, 70)
+    tall(menu, 500)
+    open(toggle)
+    expect(menu.style.maxHeight).toBe('280px') // window: 322px below, capped at 70% of 400
+    vi.unstubAllGlobals()
+  })
+
+  it('a small card that must not scroll (whole): the editor box only when it fits there whole', () => {
+    const root = document.createElement('div')
+    root.className = 'editor-root'
+    const card = document.createElement('div')
+    root.append(card)
+    document.body.append(root)
+    vi.stubGlobal('innerHeight', 400)
+    place(root, 0, 160)
+    tall(card, 130) // needs 130 px; the editor box has 86 below the text, 26 above
+    const text = { top: 30, bottom: 70, left: 10, right: 10 }
+    fitPopup(card, text)
+    expect(card.style.maxHeight).toBe('86px') // a list: inside the box, scrolling
+    fitPopup(card, text, { whole: true })
+    expect(card.style.maxHeight).toBe('280px') // a card: the window, nothing cut off
+    vi.unstubAllGlobals()
+    root.remove()
+  })
+
+  it('a whole card keeps off the toolbar: its box is the text area, not the whole editor', () => {
+    const root = document.createElement('div')
+    root.className = 'editor-root'
+    const text = document.createElement('div')
+    text.className = 'ProseMirror'
+    const card = document.createElement('div')
+    root.append(text, card)
+    document.body.append(root)
+    vi.stubGlobal('innerHeight', 400)
+    place(root, 0, 200) // toolbar 0–80, text area 80–200
+    place(text, 80, 200)
+    tall(card, 100)
+    const line = { top: 150, bottom: 170, left: 10, right: 10 } // the selected text, near the bottom
+    // The editor box would fit it above (over the toolbar); the text area doesn't, so the window, below.
+    expect(fitPopup(card, line, { whole: true })).toBe(false)
+    expect(card.style.maxHeight).toBe('222px') // 400 - 8 - 170
+    vi.unstubAllGlobals()
+    root.remove()
+  })
+
+  it('a menu that would stick out on the right is moved left into the editor box', () => {
+    const root = document.createElement('div')
+    root.className = 'editor-root'
+    const menu = document.createElement('div')
+    root.append(menu)
+    document.body.append(root)
+    vi.stubGlobal('innerHeight', 400)
+    vi.stubGlobal('innerWidth', 1000)
+    root.getBoundingClientRect = () => ({ top: 0, bottom: 300, height: 300, left: 0, right: 500 }) as DOMRect
+    menu.getBoundingClientRect = () => ({ top: 40, bottom: 140, height: 100, left: 420, right: 560 }) as DOMRect
+    tall(menu, 100)
+    fitPopup(menu, { top: 10, bottom: 36, left: 420, right: 450 })
+    expect(menu.style.left).toBe('-64px') // right edge 560 → box right 500 - 4
+    menu.getBoundingClientRect = () => ({ top: 40, bottom: 140, height: 100, left: 10, right: 90 }) as DOMRect
+    menu.style.left = ''
+    fitPopup(menu, { top: 10, bottom: 36, left: 10, right: 40 })
+    expect(menu.style.left).toBe('') // fits: left alone
+    vi.unstubAllGlobals()
+    root.remove()
+  })
+
+  it('a short menu that fits in a small editor box stays inside it', () => {
+    const el = setup()
+    place(el, 0, 150)
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    place(toggle, 40, 70)
+    tall(menu, 60)
+    open(toggle)
+    expect(menu.style.maxHeight).toBe('76px') // editor bottom 150 - 4 - 70
+    vi.unstubAllGlobals()
+  })
+
+  it('a menu inside a menu bar panel is placed in window coordinates (the panel can scroll); scrolling the page closes it', () => {
+    const el = setup({ menuBar: true, fontFamily: true })
+    const format = [...el.querySelectorAll<HTMLButtonElement>('.editor-menubar-title')].find((b) => b.textContent === 'Format')!
+    open(format)
+    const panel = format.nextElementSibling as HTMLElement
+    expect(panel.style.maxHeight).not.toBe('')
+    const toggle = panel.querySelector<HTMLButtonElement>('[aria-label^="Font family"]')!
+    const menu = toggle.nextElementSibling as HTMLElement
+    open(toggle)
+    expect(menu.style.position).toBe('fixed')
+    document.dispatchEvent(new Event('scroll'))
+    expect(menu.hidden).toBe(true)
+    expect(menu.style.position).toBe('') // back to its CSS placement
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('accessibility: the text box and the toolbar keyboard', () => {
+  const make = (options: Parameters<typeof createEditor>[1] = {}, attrs: Record<string, string> = {}) => {
+    const el = document.createElement('div')
+    for (const [k, value] of Object.entries(attrs)) el.setAttribute(k, value)
+    document.body.append(el)
+    return { el, editor: createEditor(el, options), text: el.querySelector<HTMLElement>('.ProseMirror')! }
+  }
+  const down = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+  const stops = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.editor-toolbar button')].filter((b) => b.tabIndex === 0)
+  const name = (b: Element | null) => b?.getAttribute('aria-label')
+
+  it('the text is a multi-line text box named like the app\'s box (aria-labelledby, aria-label), else "Rich text editor"', () => {
+    const { text } = make()
+    expect(text.getAttribute('role')).toBe('textbox')
+    expect(text.getAttribute('aria-multiline')).toBe('true')
+    expect(text.getAttribute('aria-label')).toBe('Rich text editor')
+    expect(make({}, { 'aria-label': 'Article body' }).text.getAttribute('aria-label')).toBe('Article body')
+    const labelled = make({}, { 'aria-labelledby': 'body-label' }).text
+    expect(labelled.getAttribute('aria-labelledby')).toBe('body-label')
+    expect(labelled.hasAttribute('aria-label')).toBe(false)
+  })
+
+  it('read-only is announced (aria-readonly) and goes away when editable again', () => {
+    const { editor, text } = make()
+    editor.setEditable(false)
+    expect(text.getAttribute('aria-readonly')).toBe('true')
+    editor.setEditable(true)
+    expect(text.hasAttribute('aria-readonly')).toBe(false)
+  })
+
+  it('a text dropdown is named with what it shows ("Heading: Paragraph"), so voice control finds it', () => {
+    const { el, editor } = make({ content: '<h2>Title</h2>' })
+    expect(name(el.querySelector('.editor-dropdown-heading .editor-dropdown-toggle'))).toBe('Heading: Heading 2')
+    editor.setContent('<p>x</p>')
+    expect(name(el.querySelector('.editor-dropdown-heading .editor-dropdown-toggle'))).toBe('Heading: Paragraph')
+  })
+
+  it('the toolbar is one Tab stop; ← → Home End move (skipping disabled buttons), the last one used stays the stop', () => {
+    const { el } = make({ content: '<p>x</p>' })
+    expect(stops(el).map(name)).toEqual(['Heading: Paragraph']) // Undo / Redo are disabled: never a stop
+    const first = stops(el)[0]
+    first.focus()
+    down(first, { key: 'ArrowRight' })
+    expect(name(document.activeElement)).toBe('Bold (Ctrl/Cmd+B)')
+    down(document.activeElement!, { key: 'End' })
+    expect(name(document.activeElement)).toBe('Numbered list (Ctrl/Cmd+Shift+7)')
+    down(document.activeElement!, { key: 'ArrowRight' }) // wraps around
+    expect(name(document.activeElement)).toBe('Heading: Paragraph')
+    down(document.activeElement!, { key: 'ArrowLeft' })
+    expect(name(document.activeElement)).toBe('Numbered list (Ctrl/Cmd+Shift+7)')
+    expect(stops(el).map(name)).toEqual(['Numbered list (Ctrl/Cmd+Shift+7)'])
+    down(document.activeElement!, { key: 'Home' })
+    expect(name(document.activeElement)).toBe('Heading: Paragraph')
+  })
+
+  it('Escape in the toolbar goes back to the text; Alt+F10 in the text comes to the toolbar', () => {
+    const { el, text } = make({ content: '<p>x</p>' })
+    const bold = el.querySelector<HTMLButtonElement>('[aria-label^="Bold"]')!
+    bold.focus()
+    down(bold, { key: 'Escape' })
+    expect(document.activeElement).toBe(text)
+    down(text, { key: 'F10', altKey: true })
+    expect(document.activeElement).toBe(bold) // the last one used
+  })
+
+  it('arrows and Escape inside an open dropdown stay its own (Escape back to its button, not to the text)', () => {
+    const { el } = make({ content: '<p>x</p>' })
+    const heading = el.querySelector<HTMLButtonElement>('.editor-dropdown-heading .editor-dropdown-toggle')!
+    heading.focus()
+    down(heading, { key: 'ArrowDown' }) // opens, focus on the current option
+    expect(document.activeElement!.getAttribute('role')).toBe('menuitemradio')
+    down(document.activeElement!, { key: 'ArrowRight' })
+    expect(document.activeElement!.getAttribute('role')).toBe('menuitemradio') // moved inside the menu
+    down(document.activeElement!, { key: 'Escape' })
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('symbol and emoji pickers: everything in the menu is a menu item (group tabs too)', () => {
+    const { el } = make({ features: { emoji: true, specialCharacters: true } })
+    for (const menu of el.querySelectorAll('.editor-chars[role="menu"]'))
+      for (const b of menu.querySelectorAll('button')) expect(['menuitem', 'menuitemradio']).toContain(b.getAttribute('role'))
+    expect(el.querySelectorAll('.editor-chars').length).toBe(2)
+  })
+
+  // A mouse click leaves the keyboard in the text (the selection stays visible); keys there go to the open menu.
+  const click = (b: Element) => b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+  it('a dropdown opened with the mouse: ↓ in the text goes into the menu, Escape closes it, a letter closes it and types on', () => {
+    const { el, editor, text } = make({ content: '<p>x</p>' })
+    const toggle = el.querySelector<HTMLButtonElement>('.editor-dropdown-toggle[aria-label^="Heading"]')!
+    const menu = () => toggle.parentElement!.querySelector<HTMLElement>('[role="menu"]')!
+    click(toggle)
+    expect(menu().hidden).toBe(false)
+    expect(down(text, { key: 'ArrowDown' })).toBe(false) // handled: not on to the text
+    expect(document.activeElement!.getAttribute('aria-checked')).toBe('true') // the current option (Paragraph)
+    expect(editor.getHTML()).toBe('<p>x</p>')
+    click(toggle) // closes
+    click(toggle)
+    down(text, { key: 'Escape' })
+    expect(menu().hidden).toBe(true)
+    click(toggle)
+    expect(down(text, { key: 'a' })).toBe(true) // not handled: the letter goes on to the text
+    expect(menu().hidden).toBe(true)
+  })
+
+  it('a menu bar menu opened with the mouse: ↓ / ↑ in the text go to its first / last item; closing stops listening', () => {
+    const { el, text } = make({ content: '<p>x</p>', features: { menuBar: true } })
+    const format = [...el.querySelectorAll<HTMLButtonElement>('.editor-menubar-title')].find((b) => b.textContent === 'Format')!
+    const panel = format.nextElementSibling as HTMLElement
+    click(format)
+    expect(panel.hidden).toBe(false)
+    down(text, { key: 'ArrowUp' })
+    const items = [...panel.querySelectorAll<HTMLButtonElement>(':scope > button:not(:disabled), :scope > .editor-dropdown > .editor-dropdown-toggle:not(:disabled)')]
+    expect(document.activeElement).toBe(items[items.length - 1])
+    down(document.activeElement!, { key: 'Escape' }) // from the menu: closes, back to its title
+    expect(panel.hidden).toBe(true)
+    expect(down(text, { key: 'ArrowDown' })).toBe(true) // closed: arrows are the text's again
+  })
+
+  it('a menu opened with the mouse while focus is outside the editor: ↓ still goes in; another field typed in is left alone', () => {
+    const { el } = make({ content: '<p>x</p>', features: { menuBar: true } })
+    const pageButton = document.body.appendChild(document.createElement('button'))
+    const field = document.body.appendChild(document.createElement('input'))
+    const format = [...el.querySelectorAll<HTMLButtonElement>('.editor-menubar-title')].find((b) => b.textContent === 'Format')!
+    const panel = format.nextElementSibling as HTMLElement
+    click(format)
+    expect(down(field, { key: 'ArrowDown' })).toBe(true) // a field on the page keeps its keys
+    expect(down(pageButton, { key: 'a' })).toBe(true) // a letter outside the text: left alone, menu stays
+    expect(panel.hidden).toBe(false)
+    pageButton.focus()
+    down(pageButton, { key: 'ArrowDown' })
+    const first = document.activeElement
+    expect(panel.contains(first)).toBe(true)
+    down(first!, { key: 'ArrowDown' }) // inside the menu: the menu moves on (not back to the first item)
+    expect(document.activeElement).not.toBe(first)
+    expect(panel.contains(document.activeElement)).toBe(true)
+    pageButton.remove()
+    field.remove()
+  })
+})
+
+describe('tooltips', () => {
+  const pointer = (type: string, el: Element, pointerType = 'mouse', relatedTarget: Element | null = null) => {
+    const e = new MouseEvent(type, { bubbles: true, relatedTarget })
+    Object.defineProperty(e, 'pointerType', { value: pointerType })
+    el.dispatchEvent(e)
+  }
+  const setup = () => {
+    const el = document.createElement('div')
+    document.body.append(el)
+    const editor = createEditor(el)
+    const bold = el.querySelector<HTMLButtonElement>('[aria-label^="Bold"]')!
+    return { el, editor, bold, tip: () => el.querySelector<HTMLElement>('.editor-tooltip') }
+  }
+
+  it('mouse hover: our tooltip after a pause (name, shortcut apart), the browser title moved aside meanwhile; leaving restores it', () => {
+    vi.useFakeTimers()
+    const { el, editor, bold, tip } = setup()
+    pointer('pointerover', bold)
+    expect(bold.hasAttribute('title')).toBe(false) // no browser tooltip on top of ours
+    expect(tip()?.hidden ?? true).toBe(true) // not yet
+    vi.advanceTimersByTime(500)
+    expect(tip()!.hidden).toBe(false)
+    expect(tip()!.getAttribute('aria-hidden')).toBe('true') // screen readers read the aria-label instead
+    expect(tip()!.firstChild!.textContent).toBe('Bold')
+    expect(tip()!.querySelector('.editor-tooltip-key')!.textContent).toMatch(/^(Ctrl|Cmd)\+B$/)
+    pointer('pointerout', bold, 'mouse', el)
+    expect(tip()!.hidden).toBe(true)
+    expect(bold.title).toBe('Bold (Ctrl/Cmd+B)')
+    editor.destroy()
+    expect(tip()).toBeNull()
+    vi.useRealTimers()
+    el.remove()
+  })
+
+  it('never for touch; a press or a key hides it', () => {
+    vi.useFakeTimers()
+    const { el, editor, bold, tip } = setup()
+    pointer('pointerover', bold, 'touch')
+    vi.advanceTimersByTime(1000)
+    expect(tip()?.hidden ?? true).toBe(true)
+    expect(bold.title).toBe('Bold (Ctrl/Cmd+B)')
+    pointer('pointerover', bold)
+    vi.advanceTimersByTime(500)
+    bold.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(tip()!.hidden).toBe(true)
+    expect(bold.title).toBe('Bold (Ctrl/Cmd+B)')
+    editor.destroy()
+    vi.useRealTimers()
+    el.remove()
+  })
+})

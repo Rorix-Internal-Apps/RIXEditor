@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="233 235 1033 887">
+  <title>Rorix</title>
+  <defs>
+    <linearGradient id="rorix-r" gradientUnits="userSpaceOnUse" x1="300" y1="255" x2="620" y2="1102">
+      <stop offset="0" stop-color="#e6916a" />
+      <stop offset="1" stop-color="#dd3a6e" />
+    </linearGradient>
+  </defs>
+  <g fill="url(#rorix-r)">
+    <path d="M253 255H870C1100 255 1230 380 1230 565C1230 690 1165 785 1057 830L1246 1102H1036L897 900C880 875 872 848 872 818C872 760 905 712 958 688C1005 666 1032 625 1032 565C1032 470 970 420 870 415H253Z" />
+    <path d="M497 493H693V948H733C755 948 775 960 787 980L862 1102H497Z" />
+  </g>
+</svg>

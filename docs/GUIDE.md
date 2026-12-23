@@ -1,0 +1,507 @@
+# RIXEditor: the full guide
+
+Everything in detail. New here? Start with the [README](../README.md).
+
+- [Install and methods](#install-and-methods)
+- [Two ways to import: everything, or only what you use](#two-ways-to-import-everything-or-only-what-you-use)
+- [Size](#size)
+- [Theme: light, dark and your own colours](#theme-light-dark-and-your-own-colours)
+- [Configuration](#configuration)
+- [Mentions](#mentions)
+- [Image upload](#image-upload)
+- [File attachments](#file-attachments)
+- [Link preview](#link-preview)
+- [AI assistant](#ai-assistant)
+- [Character and word limit](#character-and-word-limit)
+- [Paste as plain text](#paste-as-plain-text)
+- [Accessibility (keyboard and screen readers)](#accessibility-keyboard-and-screen-readers)
+- [HTML without an editor](#html-without-an-editor)
+- [Features](#features)
+
+## Install and methods
+
+```sh
+npm install @rorix/rixeditor
+```
+
+```js
+import '@rorix/rixeditor/style.css' // required, see below
+import { createEditor } from '@rorix/rixeditor'
+
+const editor = createEditor(document.getElementById('editor'), { content: savedJson }) // JSON or HTML string
+const stop = editor.onChange((json) => save(json)) // after every edit (not when content is loaded)
+editor.onChange((json) => save(json), { wait: 1000 }) // auto-save: once typing pauses 1 s, with the latest content
+editor.getContent()            // { version: 1, doc: {...} }: save this
+editor.getHTML()               // clean HTML, e.g. '<h1>Title</h1><p>Text</p>'
+editor.getText()               // plain text, one line per block, e.g. 'Title\nText' (search, previews, SMS)
+editor.setContent(otherJson)   // replaces the document, clears undo history (does not call onChange)
+editor.setContent('<p>Hi</p>') // HTML is cleaned: scripts, images, styles, unknown tags are removed
+editor.setEditable(false)      // read-only (true = editable again)
+editor.getStats()              // { words: 12, characters: 64 }
+editor.onFocus(() => {})       // the focus came into the editor (returns a remover, like onChange)
+editor.onBlur(() => save())    // the focus left the whole editor (moving to its toolbar or popups doesn't count)
+editor.isEmpty()               // true when it's one empty paragraph, e.g. to disable a Send button
+editor.isDirty()               // changed since loading or markClean()? (back to the same text = not dirty)
+editor.markClean()             // after you saved: isDirty() is false until the next change
+stop()                         // stop listening
+editor.destroy()               // a waiting auto-save (wait) is made first
+```
+
+## Two ways to import: everything, or only what you use
+
+**1. Everything included** (simplest). Every feature is in the package; `features` turns them on and off:
+
+```js
+import { createEditor } from '@rorix/rixeditor'
+createEditor(el, { features: { table: true, link: true } })
+```
+
+**2. Only what you use** (smallest bundle). `/core` has the basics (paragraphs, headings, bold, italic, lists,
+line break, undo/redo); add other features with `use`, imported from `/features`. Only those end up in your app:
+
+```js
+import { createEditor } from '@rorix/rixeditor/core'
+import { table, image, link } from '@rorix/rixeditor/features'
+
+createEditor(el, {
+  use: [table, image, link],                   // each one listed is on
+  features: { image: { upload: myAdapter } },  // settings, or false to turn one off, same as with the full import
+})
+```
+
+- The editor, its methods, the options and the saved JSON are the same both ways; only the import and `use` differ.
+- The order of `use` doesn't matter. A feature named in `features` but not in `use` throws
+  `"table" is not loaded: import { table } from '@rorix/rixeditor/features' and add it to use`.
+- Feature names in `/features` are the same as the `features` keys (`textColor`, `codeBlock`, `dragHandle`…).
+**Presets** (ready-made groups, `/core` only): `essentials`, `standard` and `all`, imported from `/features` like a feature.
+
+```js
+import { createEditor } from '@rorix/rixeditor/core'
+import { standard, image } from '@rorix/rixeditor/features'
+
+createEditor(el, {
+  use: [standard, image],                      // or [...standard, image]: both work
+  features: {
+    table: false,                              // turn off one feature of the preset
+    placeholder: 'Write your article…',        // settings, as usual
+    image: { upload: myAdapter },
+  },
+})
+```
+
+- `essentials` (comments, notes): underline, strikethrough, link, autoLink, blockquote, horizontalLine, removeFormat,
+  pasteFromOffice, placeholder.
+- `standard` (articles, documents): `essentials` + textColor, highlight, alignment, checklist, codeBlock, table,
+  specialCharacters, findReplace, wordCount.
+- `all`: every feature. "Everything except a few": `use: [all]` and `features: { emoji: false, columns: false }`.
+  About the size of the full import (~59 kB).
+
+```js
+import { all } from '@rorix/rixeditor/features'
+
+createEditor(el, {
+  use: [all],
+  features: { emoji: false, image: { upload: myAdapter } },   // a few off; the data ones get their data
+})
+```
+
+- Features that need data from your app (image, file, mentions, templates, styles) are not in `essentials` or
+  `standard`: add them yourself. In `all` they do nothing until you give them their data (image inserts by address,
+  mentions shows no suggestions, templates and styles have no list).
+- A feature turned off with `false` is still downloaded (it's part of the preset). For the smallest bundle, list
+  features one by one instead.
+- A feature in both a preset and `use` is loaded once.
+
+- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 13.3 kB, with a table about 17.3 kB,
+  with `essentials` about 20 kB, with `standard` about 30 kB, with `all` about 71 kB, the full import about 71 kB. `npm run build` checks that `/core` stays under 15 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 84 kB for the basics, 112 kB with
+  `standard`, 152 kB with everything (`npm run sizes:demo` measures these for the demo site).
+
+## Size
+
+The editor takes the size of the element you give to `createEditor`. Set it with normal CSS in your app; the toolbar stays on top and the text scrolls inside.
+
+```css
+#editor { height: 400px; }                          /* always 400px, text scrolls inside */
+#editor { min-height: 200px; max-height: 600px; }   /* grows with the text, scrolls after 600px */
+/* nothing set: grows with the text (minimum 10rem) */
+```
+
+Any unit works (`%`, `vh`, a flex or grid cell), and the editor follows when the element changes size. The editor adds the class `editor-root` to the element (removed by `destroy()`); its defaults have zero specificity, so your own rules always win.
+
+Let users drag the height (only when you haven't fixed it): `#editor { resize: vertical; overflow: hidden; }`. Note that `overflow: hidden` can cut off long toolbar menus in a very short editor.
+
+## Theme: light, dark and your own colours
+
+```js
+createEditor(el, { theme: 'dark' }) // 'light', 'dark' or 'auto' (follows the phone / computer setting)
+```
+
+Without `theme` the editor follows your page's CSS `color-scheme` (light on most pages; `:root { color-scheme: light dark }` makes it follow the system). The option sets `data-theme` on the element: you can also change that attribute yourself later, e.g. from your app's theme switch.
+
+### Your brand colour and rounded corners: two lines
+
+```css
+#editor {
+  --re-color: #c23a57;   /* one brand colour: buttons, links, selected items, checkboxes */
+  --re-radius: 12px;     /* the box's corners (default 4px) */
+  height: 420px;         /* size: your own CSS (see Size) */
+}
+```
+
+The editor works out every shade it needs from `--re-color` (hover, soft backgrounds, borders, links), lighter in the dark theme. Pick a colour that white text is readable on (contrast 4.5:1, e.g. checked with any contrast checker): then every shade meets WCAG AA in both themes. Set it on a parent (`body`) to colour every editor on the page.
+
+### Every variable
+
+For exact control, every colour, the fonts and the text area's padding are CSS variables too (they win over `--re-color`). Set any of them on the editor's element (or `.editor-root` for every editor); `light-dark(light, dark)` gives one value per theme:
+
+```css
+.my-editor {
+  --re-accent: light-dark(#c2255c, #f06595);   /* focus rings, selection, handles */
+  --re-accent-soft: light-dark(#ffe3ec, #4a1f30);
+  --re-primary: #c2255c;                         /* main buttons (white text) */
+}
+```
+
+| Variable | Used for |
+| --- | --- |
+| `--re-bg` | text area, menus, popups |
+| `--re-surface` | toolbar, menu bar, footer, upload box |
+| `--re-subtle-bg` | code, code blocks, table header cells |
+| `--re-hover`, `--re-active` | hovered / pressed buttons and items |
+| `--re-text`, `--re-text-muted`, `--re-text-faint` | text; hints and labels; placeholder and disabled |
+| `--re-border`, `--re-border-soft`, `--re-border-strong` | editor frame; menu edges and dividers; table, quote and line borders |
+| `--re-input-border` | text boxes and switches |
+| `--re-accent`, `--re-accent-text`, `--re-accent-soft`, `--re-accent-border` | focus rings and handles; selected item text; selected / "on" background; its edge |
+| `--re-primary`, `--re-primary-hover`, `--re-on-primary` | main buttons (Insert, Save) and their text |
+| `--re-link` | links |
+| `--re-danger`, `--re-danger-bg`, `--re-danger-border` | errors, Remove buttons, failed uploads |
+| `--re-bookmark` | bookmark flags |
+| `--re-callout-info`, `-tip`, `-warning`, `-error` (+ `-bg` each) | callout icon and border; callout background |
+| `--re-highlight-text` | text on a highlight (#222 in both themes, so it stays readable on light highlights in dark mode) |
+| `--re-match`, `--re-match-current` | find matches |
+| `--re-shadow-color`, `--re-swatch-border` | popup shadows; colour swatch edges |
+| `--re-mention-color` | mention chips (a trigger's `color` wins) |
+| `--re-file-pdf`, `-doc`, `-sheet`, `-slides`, `-archive`, `-image`, `-other` | file chip tiles by type |
+| `--re-font-ui`, `--re-font-mono` | popups, find panel and footer; code |
+| `--re-color` | one brand colour: the accent, primary and link shades follow it (not set by default) |
+| `--re-radius` | the editor box's corners |
+| `--re-content-padding` | the text area's padding |
+
+The defaults meet WCAG AA contrast in both themes (a test checks it). Colours people pick for their text (text colour, highlight) are content: they stay as chosen in both themes. Highlighted text without a text colour is dark (`--re-highlight-text`) in both themes, so it stays readable on the light highlight colours.
+
+## Configuration
+The basics are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
+
+```js
+createEditor(el, {
+  content: savedJson,
+  toolbar: true,                      // false = no toolbar (shortcuts still work), a list, or { items, wrap } (below)
+  features: {
+    bold: true,
+    italic: true,
+    heading: { levels: [1, 2] },      // true = H1–H3; any of 1–6; false = no headings
+    lists: true,                      // bullet + numbered lists
+    history: true,                    // undo / redo
+    // Optional (off unless you turn them on):
+    underline: true,                  // U, Ctrl/Cmd+U
+    strikethrough: true,              // S, Ctrl/Cmd+Shift+X
+    superscript: true,                // x², Ctrl/Cmd+.
+    subscript: true,                  // x₂, Ctrl/Cmd+,
+    code: true,                       // inline code, Ctrl/Cmd+E
+    removeFormat: true,               // clear formatting, Ctrl/Cmd+\
+    fontFamily: true,                 // or { fonts: ['Inter, sans-serif', 'Georgia, serif'] }
+    fontSize: true,                   // or { sizes: [12, 14, 18, 24] } (px)
+    textColor: true,                  // or { colors: [{ label: 'Brand', color: '#ff6600' }], custom: true }
+    highlight: true,                  // same settings as textColor
+    alignment: true,                  // left / center / right / justify
+    lineHeight: true,                 // or { heights: [1, 1.5, 2] }
+    indent: true,                     // Ctrl/Cmd+] / [ (in lists: nest items)
+    blockquote: true,                 // quote, Ctrl/Cmd+Shift+9
+    callout: true,                    // Info / Tip / Warning / Error box
+    codeBlock: true,                  // or { languages: [{ label: 'Go', value: 'go' }] }
+    horizontalLine: true,             // <hr>
+    checklist: true,                  // to-do list with checkboxes
+    listStyles: true,                 // 1 / a / i and ● / ○ / ■ pickers + Start at / Reverse order;
+                                      // or { numbered: ['decimal', 'lower-alpha'], bullet: ['disc'], startAt: false, reversed: false }
+    link: true,                       // Ctrl/Cmd+K; or { openInNewTab: 'ask' | 'always' | 'never' } ('ask' = a checkbox in the popup)
+    autoLink: true,                   // typed or pasted web addresses become links (needs link)
+    linkPreview: { fetch: getPreview }, // cards for pasted links (see "Link preview" below)
+    ai: { endpoint: '/api/ai' },      // your own AI (see "AI assistant" below)
+    bookmark: true,                   // named anchors (<a id="intro">) that links can target with #intro
+    specialCharacters: true,          // or { groups: [{ label: 'Math', characters: [{ char: '±', name: 'Plus-minus' }] }] }
+    emoji: true,                      // or { groups: [{ label: 'Team', emoji: ['✅', '🚀'] }] }
+    table: true,                      // or { resize: false } (no column dragging)
+    image: true,                      // or { upload: myUpload, sizes: [25, 50, 75] } (see "Image upload" below)
+    video: true,                      // YouTube + Vimeo; or { providers: ['youtube'] }
+    placeholder: 'Write a comment…',  // grey hint while empty (true = "Start writing…")
+    wordCount: true,                  // footer: "12 words · 64 characters"
+    fullscreen: true,                 // Fullscreen button (Escape exits)
+    print: true,                      // Print / Save as PDF, Ctrl/Cmd+P in the editor
+    shortcutHelp: true,               // Ctrl/Cmd+/ lists every keyboard shortcut
+    findReplace: true,                // Ctrl/Cmd+F: find and replace panel
+    formatPainter: true,              // copy text styles to the next selection
+    sourceView: true,                 // Source button: edit the HTML (cleaned when you switch back)
+    pasteFromOffice: true,            // paste from Word / Google Docs keeps lists, headings, bold, links, tables
+    menuBar: true,                    // Edit / View / Insert / Format menus above the toolbar
+    spellCheck: { lang: 'en-GB' },    // the browser's spell check (true = browser's language); code is skipped
+    styles: [{ label: 'Note box', className: 'note' }], // Styles dropdown: your CSS classes on paragraphs / headings
+                                      //   (write the CSS for the class itself, e.g. .note { … }, not only inside .editor-content: the menu shows each style in its own look)
+    templates: [{ title: 'Meeting notes', description: 'Agenda and actions', icon: '📝', content: '<h2>Meeting notes</h2>' }], // Insert template menu
+    lineBreak: false,                 // on by default: Shift+Enter = line break (<br>); false turns it off
+    markdownShortcuts: true,          // type # , - , 1. , > , **bold**… and they become formatting
+    smartTyping: true,                // -- → —, ... → …, curly quotes, -> → →, (c) → ©
+    slashMenu: true,                  // type / to insert a block (heading, list, table, image…)
+    dragHandle: true,                 // a ⋮⋮ grip to drag blocks to another place (mouse, touch, pen)
+  },
+})
+```
+
+A feature set to `false` is removed completely: its button, its shortcut, and from the content.
+Pasted or loaded HTML loses it (its text is kept); saved JSON that uses it is rejected.
+
+**Your own toolbar order:** pass a list instead of `true`. `'|'` draws a separator.
+```js
+toolbar: ['bold', 'italic', '|', 'heading', '|', 'undo', 'redo']
+```
+**Narrow screens:** the toolbar is one row; buttons that don't fit go into a **More** (⋮) menu at its end.
+To wrap them onto more rows instead: `toolbar: { wrap: true }` (with your own list: `toolbar: { items: [...], wrap: true }`).
+It wraps only while the toolbar is at least 600 px wide: on a phone, rows of buttons would push the text off the screen,
+so it stays one row with ⋮ there. The menu bar is one row too, and scrolls sideways when it doesn't fit.
+
+Names: `heading`, `styles`, `fontFamily`, `fontSize`, `bold`, `italic`, `underline`, `strikethrough`, `superscript`,
+`subscript`, `code`, `textColor`, `highlight`, `alignLeft`, `alignCenter`, `alignRight`, `alignJustify`, `lineHeight`,
+`bulletList`, `bulletListStyle`, `numberedList`, `numberedListStyle`, `checklist`, `outdent`, `indent`, `blockquote`, `callout`, `codeBlock`, `horizontalLine`, `insertTable`, `columns`, `insertImage`, `insertVideo`, `insertFile`, `insertTemplate`, `link`, `bookmark`, `specialCharacters`, `emoji`, `removeFormat`, `undo`, `redo`, `fullscreen`, `print`, `shortcutHelp`, `findReplace`, `formatPainter`, `sourceView`, `'|'`.
+A button you leave out is hidden, but its feature still works by shortcut. Naming a button whose
+feature is off (or an unknown name) throws, so typos show up right away.
+
+## Mentions
+
+Type `@` to pick a person, tag or anything else from your app. It becomes a chip. The simplest setup is just a list:
+
+```js
+createEditor(el, { features: { mentions: [{ id: 'u1', label: 'Ada Lovelace' }, { id: 'u2', label: 'Alan Turing' }] } })
+```
+
+Add options only when you need them. One trigger: `{ items | search, trigger?, color?, getColor?, minChars?, maxItems?, onClick? }`:
+
+```js
+mentions: { search: (q) => api.searchPeople(q), onClick: (m) => openProfile(m.id) } // your API instead of a list
+mentions: { items: people, trigger: '+', color: '#2f9e44' }
+```
+
+Several triggers, each with its own list (`items`) or search, colour and limits:
+
+```js
+createEditor(el, {
+  features: {
+    mentions: {
+      triggers: [
+        { trigger: '@', search: (q) => api.searchPeople(q), getColor: ({ id }) => teamColor(id) },
+        { trigger: '#', items: tags, color: '#7048e8', minChars: 1, maxItems: 5 },
+      ],
+      onClick: (mention) => openProfile(mention.id), // also in read-only
+    },
+  },
+})
+// items / search give [{ id, label, image?, subtitle? }]: image = avatar (else initials); search may return a Promise
+```
+
+- `items` is filtered for you (the label contains what was typed, case ignored); `search` is your own function. Each trigger takes one of the two.
+- Any one character can be a trigger. Pick one people don't type at the start of words: `@`, `#`, `+` are good; `$` also opens on prices like `$100`; `/` is the slash menu's when that's on.
+
+- Saved as `{ type: 'mention', attrs: { trigger, id, label } }` only; HTML `<span data-mention data-trigger="@" data-id="u1">@Ada</span>`.
+- Colour: `getColor(mention)` (hex) or the trigger's `color`, else blue. Editor only: `getHTML()` has no colour; on your own pages style `[data-mention]` / `[data-trigger="#"]`.
+- Send notifications from saved JSON: `import { mentionsOf } from '@rorix/rixeditor/features'`, then `mentionsOf(json)` gives `[{ trigger, id, label }]`, each once.
+- **Trust `id`, never `label`:** pasted HTML can show any name with any id. Look the person up by `id` before notifying.
+- `mentions: true` only shows saved mentions (no suggestions), e.g. on a read-only page. With `/core`: `use: [mentions]`.
+
+## Image upload
+Give `image` your own upload function. The editor shows a placeholder with a progress bar, then the image.
+```js
+createEditor(el, {
+  features: {
+    image: {
+      upload: async (file, progress) => {
+        const body = new FormData()
+        body.append('file', file)
+        const res = await fetch('/api/uploads', { method: 'POST', body }) // your server
+        if (!res.ok) throw new Error('upload failed') // shown in the placeholder
+        progress(1)
+        return { url: (await res.json()).url } // e.g. '/uploads/cat.png' or 'https://cdn…'
+      },
+    },
+  },
+})
+```
+Only PNG, JPEG, GIF and WebP files are sent. Without `upload`, images are added by address only.
+
+## File attachments
+Attach PDFs, Word files, zips… with the paperclip button, paste or drag and drop. Same upload function as images:
+```js
+createEditor(el, {
+  features: {
+    file: {
+      upload: myUpload, // (file, progress) => Promise<{ url }>, like image.upload
+      accept: ['.pdf', '.docx', '.xlsx', '.zip'], // optional, like <input accept>: '.pdf', 'application/pdf', 'image/*'
+      maxSize: 20, // optional, in MB
+      onClick: (file) => showPreview(file), // optional: instead of opening the file in a new tab
+    },
+  },
+})
+```
+- A file is a small chip in the text, like a word: a tile coloured by type (PDF red, Word blue, Excel green…) and the name. Several fit on one line. Its × (always shown while editing) removes it; so do Backspace and Delete.
+- Hovering its icon or name (mouse), a click, a tap or selecting it shows its details: name, type and size, **Download** and **Open**. In read-only a click opens it in a new tab (Enter too, chips can be reached with Tab), or `onClick(file)` runs instead.
+- Files that aren't in `accept` or are over `maxSize` are never sent: a message shows in the text instead (× closes it).
+- Pictures still go to `image` when it has an `upload`; otherwise they become file chips too.
+- Saved as `{ type: 'file', attrs: { url, name, size, type } }` (size in bytes); HTML `<a href="…" data-file data-name data-size data-type>name</a>`. Addresses: `https:`, `http:` or a same-site path (`/files/a.pdf`).
+- **Download button:** browsers download right away only for files on your own site. For files on another site (a CDN, cloud storage) they open the file instead, unless your server sends `Content-Disposition: attachment`.
+- `file: true` only shows saved files (no button), e.g. on a read-only page. With `/core`: `use: [file]`.
+
+## Link preview
+Pasted and new links get a card with the page's title, text, picture and site, like Slack. Browsers can't read other sites, so your server does it:
+```js
+createEditor(el, {
+  features: {
+    link: true,
+    linkPreview: {
+      fetch: (url) => fetch('/api/preview?url=' + encodeURIComponent(url)).then((r) => r.json()), // { title, description?, image?, siteName?, icon? } or null
+      place: 'bottom', // optional: 'bottom' (default, all cards at the end, like a chat) or 'inline' (under their line, for documents)
+      timeout: 8000, // optional: ms to wait; later answers are dropped
+    },
+  },
+})
+```
+- Links anywhere in a paste (up to 5) get a card, and so do typed addresses once auto-link links them (space or Enter) and links added with Ctrl/Cmd+K; a grey "Loading preview…" chip shows while waiting. No answer, an error or no `title`: no card, the link stays. Plain-text paste (Ctrl/Cmd+Shift+V): no cards.
+- **While editing** cards are small chips (site, title) with a × (on hover; always on phones). Select one (click / tap): **Open link**, **Remove preview**; Backspace works too. With `place: 'bottom'` a card goes when its link is deleted. Ctrl/Cmd+Z right after a card appears removes the card, not the link.
+- **Saved HTML and read-only** show the big card: title, 2 lines of text, site icon and name, picture on the right. A click opens the page. HTML: `<div data-link-cards>` holding `<a data-link-card href>` cards; show it with `contentToHTML` and `style.css`.
+- Everything the server sends is set as text only and cut to length; `image` and `icon` are checked like pictures; broken pictures are hidden.
+
+**For your backend team** (one endpoint, e.g. `GET /api/preview?url=…`):
+1. Accept only `http(s)` addresses, and **never fetch private or internal addresses** (localhost, 10.x, 172.16–31.x, 192.168.x, 169.254.x, your own services): resolve the host first and check the IP, again after each redirect. Otherwise anyone can use your server to reach your network (SSRF).
+2. Fetch with a time limit (about 5 s), a few redirects at most, `text/html` only, and stop reading after ~1 MB.
+3. Read `og:title` (else `<title>`), `og:description` (else `meta name=description`), `og:image`, `og:site_name` (else the host name) and the icon (`link rel=icon`, else `/favicon.ico`). Make relative addresses absolute.
+4. Return `{ title, description, image, siteName, icon }`, or `null` when there's no title. Cache per address (a day is fine), `null` too, and limit requests per user.
+5. Optional: copy the picture to your own storage, so cards still show when the site removes it and the site doesn't see your users' visits.
+
+No need to write the page reading yourself: libraries do steps 2–3 (Node `open-graph-scraper` or `metascraper`, Java `jsoup`, Python `BeautifulSoup`, .NET `OpenGraph-Net`), or your server can call a paid service (Microlink, Iframely, LinkPreview.net). Step 1 (no internal addresses) and the cache are still yours. Slack, Teams and LinkedIn do the same on their servers; a web page can't read other sites itself.
+
+## AI assistant
+Connect your own AI (any service, any server): `features: { ai: { endpoint: '/api/ai' } }`, or `{ run }` for full control. ✨ / Ctrl/Cmd+J / `/ai` open a panel: actions (Fix grammar, Make shorter, Make professional, Translate…, Summarise, Continue writing) or the user's own instruction; the answer streams in, then Replace, Insert below or Discard (one Undo step). On an empty line it writes new text. No AI code or keys in the package. What your server receives and may send back, every option, privacy and the texts: [docs/AI.md](./AI.md).
+
+## Character and word limit
+
+```js
+createEditor(el, { limit: { characters: 500 } })                   // or { words: 100 }, or both
+createEditor(el, { limit: { characters: 280, counter: false, onLimit: (stats) => showHint(stats) } })
+```
+
+- Typing stops at the limit; a paste is cut to what fits. Deleting always works.
+- Content you load that is already over the limit is kept (never cut); the user can delete but not add until it's under.
+- The footer shows "120 / 500 characters" (both: "… · 30 / 100 words"), in a warning colour from 90% and red at the limit; `counter: false` hides it. Screen readers hear "Character limit reached" when typing is stopped.
+- Counted like `getStats()`: characters include spaces (an emoji is one; breaks between paragraphs aren't characters); a mention counts as its text ("@Ada").
+- `onLimit(stats)`: called when typing is stopped or a paste is cut, with `{ words, characters }`.
+- With `/core`: add `use: [limit]` (from `/features`), so apps without a limit don't download its code.
+
+## Paste as plain text
+
+- **Ctrl/Cmd+Shift+V** always pastes plain text (Safari on a Mac: **Cmd+Option+Shift+V**, Apple's own shortcut; Cmd+Shift+V does nothing there). Android's "Paste as plain text" works too.
+- Only the words come in: each line becomes a paragraph (empty lines are dropped), in the style where you paste. No links, pictures, files or formatting. In a code block the text goes in as it is.
+- `paste: { plainText: true }` makes **every** paste plain text, e.g. for a comment box:
+
+```js
+createEditor(el, { features: { heading: false, lists: false }, paste: { plainText: true } })
+```
+
+## Accessibility (keyboard and screen readers)
+
+- **Name the editor** like any form field: put `aria-label` (or `aria-labelledby`) on the element you give
+  `createEditor`; the text box takes it over. Without one it is called "Rich text editor".
+
+```html
+<div id="editor" aria-label="Article body"></div>
+```
+
+- Screen readers hear a multi-line text box, "read only" after `setEditable(false)`, the placeholder, the slash and
+  mention lists, upload progress, errors, the find count and the limit.
+- **Keyboard:** the toolbar is one Tab stop: **← →** move between its buttons, **Home / End** to the first / last,
+  **Escape** back to the text. **Alt+F10** in the text jumps to the toolbar (to the table or columns tools while they
+  show). In a menu: **↓ ↑** move, **Enter** picks, **Escape** back to its button.
+- Checked with axe (every feature on, every menu open, light and dark) and keyboard only; colours meet WCAG AA.
+
+## HTML without an editor
+For a read-only page or a list of saved notes, turn saved JSON into HTML without creating an editor:
+```js
+import { contentToHTML } from '@rorix/rixeditor'
+const html = contentToHTML(savedJson) // same HTML as editor.getHTML(); throws on invalid JSON
+```
+With `/core`, pass the same `use` as the editor that saved it, so its tables, images… are read:
+`contentToHTML(savedJson, { use: [table, image] })` (from `@rorix/rixeditor/core`).
+Browser only (it needs `document`). To make it look exactly like in the editor, put it inside an
+element with our class (from `style.css`): `<div class="editor-content">…html…</div>`.
+
+> **Saved format:** `{ version: 1, doc }`. `setContent` throws on JSON with an unknown version or
+> content that doesn't fit the editor. HTML never throws; unsupported parts are dropped.
+
+> **Required CSS:** import `@rorix/rixeditor/style.css`. It contains ProseMirror's base CSS (without
+> it, spaces and line breaks are not kept correctly) plus the toolbar styles. ProseMirror prints a
+> console warning ("ProseMirror expects the CSS white-space property to be set…") when it is missing.
+
+## Features
+Toolbar buttons show when they are active, and are disabled when they can't be used.
+
+| Button | Shortcut |
+|---|---|
+| **B** bold | Ctrl/Cmd+B |
+| *I* italic | Ctrl/Cmd+I |
+| <u>U</u> underline (opt-in: `underline: true`) | Ctrl/Cmd+U |
+| <s>S</s> strikethrough (opt-in: `strikethrough: true`) | Ctrl/Cmd+Shift+X |
+| x<sup>2</sup> superscript (opt-in: `superscript: true`) | Ctrl/Cmd+. |
+| x<sub>2</sub> subscript (opt-in) | Ctrl/Cmd+, |
+| `</>` inline code (opt-in) | Ctrl/Cmd+E |
+| Tx remove formatting (opt-in): clears text styles, alignment, line height, indent | Ctrl/Cmd+\ |
+| Font family, Font size dropdowns (opt-in, configurable lists) | |
+| Text color, Highlight palettes (opt-in, configurable; optional custom picker) | arrow keys in the grid |
+| Align left / center / right / justify (opt-in) | |
+| Line height dropdown (opt-in) | |
+| Decrease / Increase indent (opt-in; in lists: nest items) | Ctrl/Cmd+[ / Ctrl/Cmd+] |
+| Quote (opt-in; click again to take the lines out; in a list: quotes the whole list) | Ctrl/Cmd+Shift+9 · Enter on an empty line: leave the quote |
+| Callout (opt-in): a coloured box with an icon around the selected lines: **Info**, **Tip**, **Warning** or **Error** from the Callout menu; pick another kind to switch it, **Remove callout** takes the lines out. In a list: the whole list. Also in the slash menu. HTML `<aside data-callout="warning" role="note">`; the colours and icon come from our CSS, so saved HTML shows them too | Enter on an empty last line: leave the callout |
+| Code block dropdown (opt-in): Normal text, Plain text, languages; several selected lines become one block | Enter: new line · Enter on the 2nd empty line at the end, or Ctrl/Cmd+Enter: continue below |
+| Horizontal line (opt-in) | |
+| Link (opt-in): a popup under the text with Displayed text, Link URL (suggests the document's `#bookmarks`), Open in new tab, Insert. On a link: open / edit / remove. Allowed: `https:`, `http:`, `mailto:`, `tel:`, `#bookmark`; `example.com` gets `https://`, an email gets `mailto:` | Ctrl/Cmd+K · Enter inserts · Escape closes |
+| Auto-link (opt-in): a web address or email becomes a link after a space, Enter or paste; pasting a URL over selected text links it | Ctrl/Cmd+Z right after: undo the link only |
+| Link preview (opt-in): pasted links (anywhere in the line, several at once) and new links (typed, Ctrl/Cmd+K) get a card each, like Slack: together at the end (or under their line). Your server reads the page. See [Link preview](#link-preview) | Ctrl/Cmd+Z after a card appears: remove the card, keep the link |
+| ✨ AI assistant (opt-in: `ai: { endpoint }` or `{ run }`): actions or your own instruction on the selection (or paragraph); on an empty line it writes. See [AI assistant](#ai-assistant) | Ctrl/Cmd+J (configurable); `/ai` in the slash menu |
+| Bookmark (opt-in): a small flag in the text; a Name popup to add or rename it; links point to it with `#name` | Enter saves · Escape closes |
+| Insert table (opt-in): a size picker (up to 8 × 10). In a table, tools above it: **Column** (header column, insert left/right, delete), **Row** (header row, insert above/below, delete), **Merge cells** (the selected cells) with ▾ (merge cell up/right/down/left, split cell vertically/horizontally), **Delete table**. Drag a column border to resize | ↓ opens, arrows pick a size, Enter inserts · Tab / Shift+Tab: next / previous cell (Tab in the last cell adds a row) · Alt+F10: into the table tools |
+| Insert image (opt-in): address + alternative text; **Upload from computer**, paste and drop with your upload function. Selected image: toolbar above it with **Alternative text**, **Caption**, **left / centered / right** (text wraps beside left and right), **Image size** (25 / 50 / 75 % / Original); drag the corner to resize. Addresses: `https:`, `http:`, same-site paths (`/uploads/a.png`), embedded PNG / JPEG / GIF / WebP | Enter in a caption: new paragraph after the image |
+| Columns (opt-in): 2 or 3 side by side (equal, narrow + wide, wide + narrow), any content in each. The block at the cursor goes into the first column. Toolbar above them while the cursor is inside: **Layout**, **Remove columns** (keeps the content), **Delete columns**. Stacked on narrow screens (also in the saved HTML) | Alt+F10: into the columns toolbar |
+| Attach file (opt-in): paperclip button, paste or drop, through your upload function; `accept` and `maxSize` checked first. A chip in the text (tile coloured by type + name); hover, tap or select it for its details, Download and Open; read-only: a click opens it in a new tab (or your `onClick`) | Enter on a selected chip: open it |
+| Insert video (opt-in): paste a YouTube or Vimeo link (watch page, short link or embed code). Played in privacy mode (youtube-nocookie, Vimeo do-not-track); other sites' iframes are dropped. Click a video for its toolbar: left / centered / right (text wraps), size 25 / 50 / 75 % / full width, or drag the corner. In the editor the first click selects a video, a second click plays it | |
+| Special characters Ω, Emoji (opt-in): a grid in groups (tabs jump to a group); clicking inserts the character | |
+| Checklist (opt-in): click a box to tick it; HTML has real (disabled) checkboxes | Ctrl/Cmd+Enter: tick / untick · Enter / Tab / Shift+Tab as in lists |
+| List style ▾ joined to Bullet / Numbered list (opt-in `listStyles`): 1 / a / A / i / I, ● / ○ / ■ per list; numbered lists also get Start at and Reverse order | Tab from the styles to the fields · Enter applies · Escape closes |
+| Dropdown: Paragraph, Heading 1–3 (or the levels you configure, up to 6; in a list item: takes the line out of the list) | ↓/↑ open, arrows/Home/End move, Enter picks, Escape closes · Ctrl/Cmd+Alt+1…6 heading, Ctrl/Cmd+Alt+0 paragraph |
+| Bullet list, Numbered list (click again to leave the list; on a heading: turns it into a list item) | Ctrl/Cmd+Shift+8 / 7 (as in Google Docs) · Enter: new item · Enter on empty item: leave list · Tab / Shift+Tab: indent / outdent |
+| Undo / Redo | Ctrl/Cmd+Z / Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z |
+| Placeholder (opt-in): grey hint text while the editor is empty; never saved | |
+| Word count (opt-in): footer under the text with words and characters (emoji and accents count as one character) | |
+| Find and replace (opt-in): a panel under the toolbar. Matches are highlighted as you type ("2 of 7"); **Match case**, **Whole words**; **Replace** (the current match, then the next) and **Replace all** (one Undo). Read-only: find only | Ctrl/Cmd+F: open · Enter / Shift+Enter: next / previous · Enter in Replace: replace · Escape: close |
+| Format painter (opt-in): click it where the text has the look you want, then select other text: it gets the same text styles (bold, colour, size…; not links, not alignment). Turns off after one use | Select with Shift+arrows: releasing Shift applies it · Escape: cancel |
+| Source view (opt-in): the **Source** button shows the HTML in a plain text box (one block per line). Edit it; switching back cleans it like `setContent(html)` (scripts, unknown tags, unsafe links removed) and is one Undo step. While it's shown, other editing buttons are off; the document follows your typing, so saves stay current | |
+| Paste from Word / Google Docs (opt-in): keeps headings, bullet and numbered lists (nested), bold / italic / underline, links and tables; drops fonts, sizes, colours and Office markup. (Bold and italic written as styles are read in any pasted or loaded HTML.) | |
+| Styles (opt-in): a **Styles** dropdown with your own looks, e.g. `[{ label: 'Note box', className: 'note' }, { label: 'Warning', className: 'warning' }]`. Puts that CSS class on the paragraph or heading (one at a time; **Normal** removes it); kept when a paragraph becomes a heading. You write the CSS (e.g. `.note { … }`); the menu shows each option in its own look. Only classes in your list are kept from pasted / loaded HTML | |
+| Templates (opt-in): an **Insert template** menu with your ready-made content: `[{ title, description?, icon?, content }]` (`icon` = a short text such as an emoji; `content` = HTML or saved JSON from `getContent()`). Picking one inserts it at the cursor, replacing the selection, in one Undo step; a one-line template joins the current line. Content is cleaned like `setContent` (only what the features that are on support); JSON that doesn't fit throws when the editor is created. A search box appears from 9 templates | Search box: ↓ to the list · Enter: insert the first match · Escape: close |
+| Line break (on by default; `lineBreak: false` turns it off): a new line inside the same paragraph or heading (`<br>`), e.g. for addresses; `<br>` in loaded or pasted HTML is kept (when off, it becomes a space). Not in code blocks or captions | Shift+Enter |
+| Markdown shortcuts (opt-in): type Markdown and it becomes formatting straight away. At the start of a line: `# ` to `###### ` heading (configured levels only), `- ` / `* ` / `+ ` bullets, `1. ` or `1) ` numbers (`5. ` starts at 5; the next number after a list continues it), `[ ] ` / `[x] ` checklist, `> ` quote, three backticks + space or Enter code block (three backticks + `javascript` sets the language when it's in your list), `---` horizontal line. In text: `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` (after a space or at the line start, so `2*3*4` stays). Only for features that are on; never inside code | Backspace right after: undo the shortcut (the typed text comes back) |
+| Smart typing (opt-in): `--` → — (em dash), `...` → …, straight quotes → curly “ ” ‘ ’ (and apostrophes: it’s), `->` → →, `<-` → ←, `(c)` → ©, `(r)` → ®, `(tm)` → ™. Never inside code. With Markdown shortcuts on, `---` still makes a horizontal line | Backspace right after: undo the replacement |
+| Slash menu (opt-in): type `/` at the start of a line or after a space: a list of blocks opens under the cursor (headings, Text, bullet / numbered list, checklist, quote, code block, horizontal line, table 3 × 3, image, video, and each template). Keep typing to filter (`/tab` → Table, `/h2` → Heading 2). Picking removes the `/text` and inserts the block. Only features that are on, and only items that can run there; never in code. Closes when nothing matches | ↑ / ↓: choose · Enter: insert · Escape: close (the text stays) |
+| Drag handle (opt-in): a ⋮⋮ grip beside the block under the mouse (on touch screens: beside the block you tapped). Click it to select the whole block (then Backspace deletes it); drag it to move the whole block (paragraph, heading, list, quote, table, image): a light copy follows the pointer and the other blocks slide apart where it will land; with columns on, blocks also go into, out of and between columns (a blue line shows where); the text scrolls near the edges. One move is one Undo step. `dragHandle: { moveUp: 'Ctrl-Alt-ArrowUp', moveDown: 'Ctrl-Alt-ArrowDown' }` sets your own shortcut, `false` for none | Cmd+Shift+↑ / ↓ on a Mac, Alt+Shift+↑ / ↓ elsewhere: move the block with the cursor · Escape: cancel a drag |
+| Mentions (opt-in): a trigger (`@`, `#`…) at a word start opens suggestions from your `search`; pick one and it becomes a coloured chip (one item: Backspace removes it whole). Not in code | ↑ / ↓: choose · Enter / Tab: insert · Escape: close (the text stays) · read-only: Tab to a chip, Enter opens it (`onClick`) |
+| Spell check (opt-in): the browser's own red underline and right-click suggestions; nothing is downloaded or sent anywhere. Code blocks and inline code are skipped. Off: the browser's default | |
+| Menu bar (opt-in): **Edit** (undo, redo, select all, find), **View** (source, fullscreen), **Help** (keyboard shortcuts), **Insert** (link, image, video, table, line, characters, emoji…), **Format** (text styles, heading, font, colours, alignment, lists, remove formatting) above the toolbar. Only the commands of features that are on; empty menus are left out | ←/→ between menus · ↓ open · ↑/↓ items · Escape: close |
+| Fullscreen (opt-in): the editor fills the window; the page behind doesn't scroll. Also works read-only | Escape: back |
+| Print (opt-in): the Print button (also **File** in the menu bar) prints only the document, in the light theme, with its colours (callouts, highlights) and a page number at the bottom (Chrome, Edge); the browser's print window offers **Save as PDF**. Pictures, table rows, cards and callouts aren't split across pages. Also works read-only | Ctrl/Cmd+P in the editor: print the document (outside the editor: the browser prints the page) |
+| Keyboard shortcuts help (opt-in): a panel at the top of the text with every shortcut of the features that are on, in groups (Text, Blocks & lists, Editing, While typing, Moving around; two columns when there's room) and a search box; this computer's keys (⌘ on a Mac); also the keys without a button (markdown typing, `/`, `@`, moving blocks, find next); also without a toolbar and read-only | Ctrl/Cmd+/ · type to search · Escape: close |
+| Read-only: `editor.setEditable(false)`. Text can be read, selected and copied; editing buttons are disabled; links open and videos play on click | |

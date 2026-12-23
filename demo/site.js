@@ -1,0 +1,426 @@
+// The public demo site: pick a starting point and features; the editor at the top, the code and the size follow.
+import '../src/style.css'
+import { createEditor as createFull } from '../src/index.ts'
+import { createEditor as createCore } from '../src/core-entry.ts'
+import * as F from '../src/features-entry.ts'
+import { SIZES } from './sizes.js'
+
+const $ = (id) => document.getElementById(id)
+const el = (tag, props = {}, ...children) => {
+  const e = Object.assign(document.createElement(tag), props)
+  e.append(...children)
+  return e
+}
+const kb = (bytes) => (bytes / 1024).toFixed(1) + ' kB'
+
+// ----- The feature list (labels and groups for this page only) -----
+const BASICS = [['heading', 'Headings'], ['bold', 'Bold'], ['italic', 'Italic'], ['lists', 'Lists'], ['lineBreak', 'Line break'], ['history', 'Undo / redo']]
+const GROUPS = {
+  'Text style': [['underline', 'Underline'], ['strikethrough', 'Strikethrough'], ['superscript', 'Superscript'], ['subscript', 'Subscript'], ['code', 'Inline code'], ['fontFamily', 'Font'], ['fontSize', 'Font size'], ['textColor', 'Text colour'], ['highlight', 'Highlight'], ['removeFormat', 'Clear formatting']],
+  Blocks: [['blockquote', 'Quote'], ['callout', 'Callout'], ['codeBlock', 'Code block'], ['horizontalLine', 'Line'], ['checklist', 'Checklist'], ['listStyles', 'List styles'], ['alignment', 'Alignment'], ['lineHeight', 'Line height'], ['indent', 'Indent'], ['columns', 'Columns']],
+  Insert: [['link', 'Link'], ['autoLink', 'Auto-link'], ['linkPreview', 'Link preview'], ['bookmark', 'Bookmark'], ['table', 'Table'], ['image', 'Image'], ['video', 'Video'], ['file', 'Files'], ['specialCharacters', 'Symbols'], ['emoji', 'Emoji'], ['mentions', 'Mentions'], ['templates', 'Templates'], ['styles', 'Styles']],
+  Typing: [['markdownShortcuts', 'Markdown shortcuts'], ['smartTyping', 'Smart typing'], ['slashMenu', 'Slash menu'], ['dragHandle', 'Drag handle'], ['pasteFromOffice', 'Paste from Word'], ['spellCheck', 'Spell check'], ['placeholder', 'Placeholder']],
+  Tools: [['ai', 'AI assistant'], ['findReplace', 'Find & replace'], ['formatPainter', 'Format painter'], ['sourceView', 'Source view'], ['fullscreen', 'Fullscreen'], ['print', 'Print'], ['menuBar', 'Menu bar'], ['wordCount', 'Word count'], ['shortcutHelp', 'Shortcuts help']],
+}
+const ALL = Object.values(GROUPS).flat().map(([name]) => name)
+
+// Features that need app data: [what this page passes, what you'd write in your app]
+const fakeUpload = (file) => new Promise((done) => { const r = new FileReader(); r.onload = () => done({ url: r.result }); r.readAsDataURL(file) })
+const SETTINGS = {
+  image: [{ upload: fakeUpload }, '{ upload: uploadImage }'],
+  file: [{ upload: async (f) => ({ url: '/uploads/' + encodeURIComponent(f.name) }) }, '{ upload: uploadFile }'],
+  mentions: [[{ id: 'u1', label: 'Ada Lovelace' }, { id: 'u2', label: 'Alan Turing' }, { id: 'u3', label: 'Grace Hopper' }], "[{ id: 'u1', label: 'Ada Lovelace' } /* … */]"],
+  templates: [[{ title: 'Meeting notes', description: 'Agenda and actions', content: '<h2>Meeting notes</h2><p></p>' }], 'myTemplates'],
+  styles: [[{ label: 'Lead text', className: 'lead' }, { label: 'Note', className: 'note' }, { label: 'Small print', className: 'small-print' }, { label: 'Big quote', className: 'big-quote' }], "[{ label: 'Lead text', className: 'lead' }, { label: 'Note', className: 'note' }, { label: 'Small print', className: 'small-print' }, { label: 'Big quote', className: 'big-quote' }]"],
+  linkPreview: [{ fetch: async (url) => ({ title: new URL(url).hostname, description: 'Demo: in your app, your server sends the real title, text and picture.', siteName: 'Demo preview' }) }, '{ fetch: getPreview }'],
+  placeholder: ['Write something…', "'Write something…'"],
+  ai: [{ run: (request) => fakeAI(request), context: 'document', messages: { notice: 'Demo answers: in your app, your own AI writes them.' } }, "{ endpoint: '/api/ai' }"],
+}
+// A pretend AI for this page (no network, no keys): made-up answers that stream in word by word, like a real one.
+async function* fakeAI({ action, prompt, text }) {
+  const first = (text.match(/^[^.!?\n]*[.!?]?/) ?? [''])[0].trim()
+  const answers = {
+    grammar: text.replace(/\bteh\b/g, 'the').replace(/\bi\b/g, 'I').replace(/^./, (c) => c.toUpperCase()),
+    shorter: text.split(/\s+/).slice(0, Math.max(4, Math.ceil(text.split(/\s+/).length / 2))).join(' ').replace(/[,;:]?$/, '…'),
+    professional: `Thank you for your message. ${first} Please let me know if you have any questions.`,
+    summarize: `**In short:** ${first}`,
+    continue: 'And this is where your own AI would carry on, in the same style.',
+  }
+  const answer = answers[action] ?? (text
+    ? `*(${prompt})* ${text}`
+    : `## A first draft\n\nThis is a demo answer. In your app, your own AI writes here, following: **${prompt}**.\n\n- A first point\n- A second point`)
+  for (const word of answer.split(/(?<= )/)) {
+    await new Promise((done) => setTimeout(done, 35))
+    yield word
+  }
+}
+
+// What your app writes for those settings: [a note in TypeScript / JavaScript, a working stand-in in the HTML page]
+const HELPERS = {
+  image: ['// uploadImage(file) → Promise<{ url }>: your upload to your server', 'const uploadImage = async (file) => ({ url: URL.createObjectURL(file) }) // replace with your upload'],
+  file: ['// uploadFile(file) → Promise<{ url }>: your upload to your server', 'const uploadFile = async (file) => ({ url: URL.createObjectURL(file) }) // replace with your upload'],
+  linkPreview: ['// getPreview(url) → Promise<{ title, description?, image?, siteName?, icon? }>: ask your server (browsers cannot read other sites)', "const getPreview = async (url) => ({ title: new URL(url).hostname }) // replace with a call to your server"],
+  templates: ['// myTemplates: [{ title, description, content }]', "const myTemplates = [{ title: 'Meeting notes', description: 'Agenda and actions', content: '<h2>Meeting notes</h2><p></p>' }]"],
+}
+
+// Presets: the lists /features exports (named like their export), plus "nothing extra" and "everything"
+const names = (list) => list.map((f) => f.name)
+const PRESETS = [
+  { id: 'basics', title: 'Basics', text: 'Headings, bold, lists', features: [] },
+  { id: 'essentials', title: 'Essentials', text: '+ links, quote, underline', features: names(F.essentials) },
+  { id: 'standard', title: 'Standard', text: '+ tables, colours, find', features: names(F.standard) },
+  { id: 'everything', title: 'Everything', text: 'All features', features: ALL },
+]
+const sum = (list) => list.reduce((total, n) => total + (SIZES.extra[n] ?? 0), 0)
+/** What /core downloads: a preset measured as a whole, plus what each other feature adds (shared code can make the real
+ * total a little lower), never more than /core with every feature. */
+const coreSize = (preset, rest) => Math.min(SIZES.presets.all, (preset ? SIZES.presets[preset] : SIZES.basics) + sum(rest))
+/** Everything: the full import (shortest code, and smaller than /core with every feature). Fewer: /core + pick (smaller). */
+const modeFor = (preset) => (preset.id === 'everything' ? 'full' : 'core')
+
+// ----- State: everything on and the toolbar wrapped, so a first visit shows every feature -----
+const DEFAULT_OPTIONS = { toolbar: 'wrap', limit: '', paste: '', readOnly: false } // a preset click goes back to these
+const state = {
+  mode: 'full', // 'full' | 'core': a preset picks the better one (modeFor), the Import switch can change it
+  theme: '', // '' (follow the page) | 'light' | 'dark' | 'auto'
+  off: new Set(), // basics turned off
+  on: new Set(ALL), // opt-in features turned on
+  ...DEFAULT_OPTIONS,
+}
+
+/**
+ * /core: the biggest preset fully ticked (standard, essentials), then the other ticked features; or `all` with the
+ * unticked ones set to false, when that is the shorter code ("everything except a few").
+ */
+const ALL_PRESET = { id: 'all', features: ALL }
+function useList() {
+  const on = ALL.filter((n) => state.on.has(n))
+  const unticked = ALL.filter((n) => !state.on.has(n))
+  const preset = [PRESETS[2], PRESETS[1]].find((p) => p.features.every((n) => state.on.has(n)))
+  const rest = preset ? on.filter((n) => !preset.features.includes(n)) : on
+  if (on.length && unticked.length < rest.length) return { preset: ALL_PRESET, rest: [], unticked }
+  return { preset, rest, unticked: [] }
+}
+
+// ----- The options object, for the live editor and as code -----
+function options(forCode, mode = state.mode) {
+  const features = {}
+  for (const name of state.off) features[name] = false
+  if (mode === 'core') for (const name of useList().unticked) features[name] = false // use: [all] minus these
+  for (const name of ALL.filter((n) => state.on.has(n))) {
+    const s = SETTINGS[name]
+    if (s) features[name] = forCode ? { code: s[1] } : s[0]
+    else if (mode === 'full') features[name] = true // with /core, `use` turns it on
+  }
+  const result = {}
+  if (mode === 'core') {
+    const { preset, rest } = useList()
+    const use = [...(preset ? [preset.id] : []), ...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])]
+    if (use.length) result.use = forCode ? { code: '[' + use.join(', ') + ']' } : use.map((n) => F[n])
+  }
+  if (Object.keys(features).length) result.features = features
+  if (state.toolbar === 'off') result.toolbar = false
+  if (state.toolbar === 'wrap') result.toolbar = { wrap: true }
+  if (state.theme) result.theme = state.theme
+  if (state.paste) result.paste = { plainText: true }
+  if (state.limit === 'chars') result.limit = { characters: 280 }
+  if (state.limit === 'words') result.limit = { words: 50 }
+  return result
+}
+
+/** An options object as source code (values marked { code } are written as they are). */
+function source(value, indent = '') {
+  if (value && typeof value === 'object' && 'code' in value) return value.code
+  if (Array.isArray(value)) return '[' + value.map((v) => source(v, indent)).join(', ') + ']'
+  if (value && typeof value === 'object') {
+    const inner = indent + '  '
+    const lines = Object.entries(value).map(([k, v]) => `${inner}${k}: ${source(v, inner)},`)
+    return lines.length ? '{\n' + lines.join('\n') + '\n' + indent + '}' : '{}'
+  }
+  return typeof value === 'string' ? `'${value}'` : String(value)
+}
+
+// ----- The live editor at the top: rebuilt on each change; the text is carried over as HTML, so turning a feature
+// off just drops its content (the schema doesn't know it) instead of failing -----
+/** The sample picture, drawn here (the site has no image files to spare): a soft banner in the brand colour. */
+function samplePicture() {
+  const canvas = el('canvas', { width: 960, height: 300 })
+  const g = canvas.getContext('2d')
+  if (!g) return ''
+  const fill = g.createLinearGradient(0, 0, 960, 300)
+  fill.addColorStop(0, '#c23a57')
+  fill.addColorStop(1, '#f2a65a')
+  g.fillStyle = fill
+  g.fillRect(0, 0, 960, 300)
+  g.fillStyle = 'rgba(255, 255, 255, 0.92)'
+  g.font = '600 40px system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.fillText('Upload, paste or drop pictures', 480, 140)
+  g.font = '24px system-ui, sans-serif'
+  g.fillText('Resize them, add a caption, wrap text around them', 480, 190)
+  return canvas.toDataURL('image/png')
+}
+// A short tour: the sample uses most features, so a first visit sees them without clicking. A feature that is off
+// drops its part (its text stays).
+const SAMPLE = `<h1>Welcome to RIXEditor</h1>
+<p class="lead">A fast, modern rich text editor for every web app. Everything on this page was made with it: try any button, select some text, or type <code>/</code> on a new line.</p>
+<h2>Text</h2>
+<p><strong>Bold</strong>, <em>italic</em>, <u>underline</u>, <s>strikethrough</s>, <code>inline code</code>, x<sup>2</sup>, H<sub>2</sub>O, <span style="color: #1565c0">text colour</span>, <mark>highlight</mark> and <a href="https://prosemirror.net">links</a>. Emoji 🎉 and symbols © → ±.</p>
+<p style="text-align: center">Centred text. Markdown works too: type <code>## </code>, <code>- </code> or <code>**bold**</code>.</p>
+<h2>Lists</h2>
+<div data-columns><div data-column><p><strong>To do</strong></p><ul data-checklist><li data-checked="true"><p>Share the agenda</p></li><li data-checked="false"><p>Book the room</p></li><li data-checked="false"><p>Send the notes</p></li></ul></div><div data-column><p><strong>Steps</strong></p><ol style="list-style-type: lower-alpha"><li><p>Pick a preset below</p></li><li><p>Switch features on and off</p></li><li><p>Copy the code</p></li></ol></div></div>
+<h2>Blocks</h2>
+<aside data-callout="tip"><p>Tip: the Callout menu switches this box to Info, Warning or Error.</p></aside>
+<blockquote><p>Every feature you need, styled your way.</p></blockquote>
+<pre><code class="language-javascript">const editor = createEditor(el, { features: { table: true } })
+editor.onChange((json) => save(json))</code></pre>
+<table><tr><th><p>Owner</p></th><th><p>Task</p></th><th><p>Status</p></th></tr><tr><td><p>Ada</p></td><td><p>Write the summary</p></td><td><p><mark>In progress</mark></p></td></tr><tr><td><p>Alan</p></td><td><p>Review the plan</p></td><td><p>Done ✅</p></td></tr></table>
+<h2>Pictures, files and people</h2>
+<figure><img src="${samplePicture()}" alt="Sample picture"><figcaption>A caption under the picture</figcaption></figure>
+<p>Ask <span data-mention="" data-trigger="@" data-id="u1">@Ada Lovelace</span> (type @ for more), and attach files: <a href="https://example.com/files/agenda.pdf" data-file data-name="agenda.pdf" data-size="245760" data-type="application/pdf">agenda.pdf</a></p>
+<hr>
+<p>Paste a link and it gets a preview card, like this one for https://prosemirror.net</p>
+<div data-link-cards><a data-link-card href="https://prosemirror.net"><span data-card-text><strong>ProseMirror</strong><span data-card-description>A toolkit for building rich-text editors on the web.</span><small>prosemirror.net</small></span></a></div>`
+let editor = null
+let typed = false // until the visitor edits, each rebuild starts from the full sample (a feature turned off and on again comes back)
+function build() {
+  const content = editor && typed ? editor.getHTML() : SAMPLE
+  editor?.destroy()
+  $('demo').replaceChildren()
+  try {
+    editor = (state.mode === 'full' ? createFull : createCore)($('demo'), { content, ...options(false) })
+    editor.setEditable(!state.readOnly)
+    editor.onChange(() => ((typed = true), tab === 'out' && showCode()))
+  } catch (error) {
+    editor = null
+    $('demo').textContent = 'Error: ' + error.message
+  }
+}
+
+// ----- Size -----
+function showSize() {
+  const { preset, rest } = useList()
+  const total = state.mode === 'full' ? SIZES.full : coreSize(preset?.id, [...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])])
+  $('size').textContent = '≈ ' + kb(total)
+  $('size-bar').style.width = Math.min(100, (total / SIZES.full) * 100) + '%'
+  $('size-note').textContent = state.mode === 'full' ? 'ProseMirror included · always every feature' : 'ProseMirror included'
+}
+
+// ----- Code tabs -----
+let tab = 'code'
+function showCode() {
+  const core = state.mode === 'core'
+  const entry = core ? '@rorix/rixeditor/core' : '@rorix/rixeditor'
+  const { preset, rest } = useList()
+  const imported = core ? [...(preset ? [preset.id] : []), ...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])] : []
+  const featureImport = imported.length ? `import { ${imported.join(', ')} } from '@rorix/rixeditor/features'\n` : ''
+  const helpers = Object.keys(HELPERS).filter((n) => state.on.has(n))
+  let code
+  if (tab === 'code') {
+    const notes = helpers.map((n) => HELPERS[n][0]).join('\n')
+    code = `import '@rorix/rixeditor/style.css' // once in your app
+import { createEditor } from '${entry}'
+${featureImport}${notes ? '\n' + notes + '\n' : ''}
+// TypeScript: add ! after getElementById('editor') (it tells TS the element exists)
+const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: 'savedJson' }, ...options(true) })})
+
+editor.onChange((json) => save(json), { wait: 1000 }) // auto-save once typing pauses 1 s
+editor.onBlur(() => {
+  if (editor.isDirty()) save(editor.getContent())
+  editor.markClean()
+})${state.readOnly ? '\neditor.setEditable(false)            // read-only' : ''}
+// later: editor.destroy()`
+  } else if (tab === 'html') {
+    // One file, no build step: the full import from a CDN (every feature in one download)
+    const stand = helpers.map((n) => '      ' + HELPERS[n][1]).join('\n')
+    code = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/style.css" />
+  </head>
+  <body>
+    <div id="editor" aria-label="Message" style="height: 400px"></div>
+
+    <script type="module">
+      import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/+esm'
+${stand ? stand + '\n' : ''}
+      const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true, 'full') }, '      ')})
+
+      editor.onChange((json) => console.log(json)) // save json to your server
+    </${'script'}>
+  </body>
+</html>`
+  } else {
+    code = editor
+      ? `// editor.getContent(): JSON, save this\n${JSON.stringify(editor.getContent(), null, 2)}\n\n// editor.getHTML(): HTML, for emails and previews\n${editor.getHTML()}\n\n// editor.getText(): plain text, for search and notifications\n${editor.getText()}`
+      : '// The editor could not be created with these options.'
+  }
+  $('code').textContent = code // textContent: never HTML
+}
+
+// ----- Controls -----
+$('presets').append(...PRESETS.map((p) => {
+  const b = el('button', { type: 'button', className: 'preset' }, el('b', { textContent: p.title }), el('small', { textContent: `${p.text} · ${kb(p.id === 'everything' ? SIZES.full : p.id === 'basics' ? SIZES.basics : SIZES.presets[p.id])}` }))
+  b.setAttribute('role', 'radio')
+  b.dataset.preset = p.id
+  b.onclick = () => {
+    state.on = new Set(p.features)
+    state.off.clear()
+    Object.assign(state, DEFAULT_OPTIONS) // each preset starts clean: default options and the sample text
+    state.mode = modeFor(p)
+    typed = false
+    update()
+  }
+  return b
+}))
+
+function chip(name, label, basic) {
+  const b = el('button', { type: 'button', className: 'chip', textContent: label })
+  b.dataset.name = name
+  if (!basic) b.append(el('small', { textContent: '+' + ((SIZES.extra[name] ?? 0) / 1024).toFixed(1) }))
+  b.onclick = () => {
+    const set = basic ? state.off : state.on
+    set.has(name) ? set.delete(name) : set.add(name)
+    update()
+  }
+  return b
+}
+const group = (title, ...children) => el('div', { className: 'group' }, el('span', { className: 'label', textContent: title }), ...children)
+/** A labelled row of choices in the Options group. */
+function choice(label, key, values) {
+  const seg = el('div', { className: 'seg' }, ...values.map(([value, text]) => {
+    const b = el('button', { type: 'button', textContent: text })
+    b.dataset.value = value
+    b.onclick = () => ((state[key] = key === 'readOnly' ? value === 'yes' : value), update())
+    return b
+  }))
+  seg.dataset.key = key
+  return el('div', { className: 'option' }, el('span', { textContent: label }), seg)
+}
+const options_ = group('Options',
+  choice('Toolbar', 'toolbar', [['default', 'One row'], ['wrap', 'Wrap'], ['off', 'None']]),
+  choice('Limit', 'limit', [['', 'None'], ['chars', '280 characters'], ['words', '50 words']]),
+  choice('Paste', 'paste', [['', 'Normal'], ['plain', 'Plain text']]),
+  choice('Read-only', 'readOnly', [['no', 'No'], ['yes', 'Yes']]))
+options_.classList.add('options')
+$('groups').append(
+  group('Basics · on by default', el('div', { className: 'chips' }, ...BASICS.map(([n, l]) => chip(n, l, true)))),
+  ...Object.entries(GROUPS).map(([title, items]) => group(title, el('div', { className: 'chips' }, ...items.map(([n, l]) => chip(n, l, false))))),
+  options_,
+)
+
+for (const key of ['mode', 'theme']) {
+  $(key).addEventListener('click', (e) => {
+    const b = e.target.closest('button')
+    if (b) (state[key] = b.dataset.value), update()
+  })
+}
+$('search').addEventListener('input', () => {
+  const q = $('search').value.trim().toLowerCase()
+  for (const c of $('groups').querySelectorAll('.chip')) c.hidden = !!q && !c.firstChild.textContent.toLowerCase().includes(q)
+  for (const g of $('groups').querySelectorAll('.group')) {
+    g.hidden = !!q && (g.classList.contains('options') ? !'options toolbar limit paste read-only'.includes(q) : ![...g.querySelectorAll('.chip')].some((c) => !c.hidden))
+  }
+})
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[role=tab]')
+  if (!b) return
+  tab = b.dataset.tab
+  for (const x of document.querySelectorAll('[role=tab]')) x.setAttribute('aria-selected', String(x === b))
+  showCode()
+})
+
+/** Shows the state on the controls: pressed chips, the matching preset (if any), switches. */
+function showControls() {
+  for (const c of $('groups').querySelectorAll('.chip')) {
+    const n = c.dataset.name
+    c.setAttribute('aria-pressed', String(BASICS.some(([b]) => b === n) ? !state.off.has(n) : state.on.has(n)))
+  }
+  const same = (list) => list.length === state.on.size && list.every((n) => state.on.has(n)) && !state.off.size
+  for (const b of $('presets').children) b.setAttribute('aria-checked', String(same(PRESETS.find((p) => p.id === b.dataset.preset).features)))
+  for (const seg of $('groups').querySelectorAll('.seg[data-key]')) {
+    const v = seg.dataset.key === 'readOnly' ? (state.readOnly ? 'yes' : 'no') : state[seg.dataset.key]
+    for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.value === v))
+  }
+  for (const key of ['mode', 'theme']) for (const b of $(key).children) b.setAttribute('aria-pressed', String(b.dataset.value === state[key]))
+}
+
+function update() {
+  showControls()
+  build()
+  showSize()
+  showCode()
+}
+update()
+
+// ----- Copy buttons: the button stays the same; its icon turns into a check and a "Copied!" tooltip shows -----
+const copy = (text, button) => navigator.clipboard?.writeText(text).then(() => {
+  button.classList.add('copied')
+  $('announce').textContent = 'Copied'
+  clearTimeout(button.timer)
+  button.timer = setTimeout(() => (button.classList.remove('copied'), ($('announce').textContent = '')), 1500)
+})
+$('copy').onclick = () => copy($('code').textContent, $('copy'))
+$('install').onclick = () => copy('npm i @rorix/rixeditor', $('install'))
+
+// ----- Site theme: light by default; the moon / sun button switches the whole page (the editor follows the page's
+// color-scheme unless "Editor theme" sets one) -----
+const themeButton = $('site-theme')
+const setTheme = (dark) => {
+  document.documentElement.dataset.siteTheme = dark ? 'dark' : 'light'
+  themeButton.setAttribute('aria-pressed', String(dark))
+  try { localStorage.setItem('rorix-site-theme', dark ? 'dark' : 'light') } catch {}
+}
+let saved = null
+try { saved = localStorage.getItem('rorix-site-theme') } catch {}
+setTheme(saved === 'dark')
+themeButton.onclick = () => setTheme(themeButton.getAttribute('aria-pressed') !== 'true')
+
+// ----- Keyboard shortcuts: the button under the editor turns the feature on (so the code shows it) and opens the list -----
+const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+$('shortcut-key').textContent = isMac ? '⌘ /' : 'Ctrl /'
+$('shortcuts').onclick = () => {
+  if (!state.on.has('shortcutHelp')) (state.on.add('shortcutHelp'), update())
+  const text = $('demo').querySelector('.ProseMirror')
+  text?.focus()
+  text?.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: !isMac, metaKey: isMac, bubbles: true, cancelable: true }))
+}
+// Ctrl/Cmd+/ in the editor while the feature is off: same as the button (the editor only listens once it's on)
+$('demo').addEventListener('keydown', (e) => {
+  if (e.key !== '/' || !(isMac ? e.metaKey : e.ctrlKey) || e.altKey || (e.shiftKey && /^Digit/.test(e.code)) || state.on.has('shortcutHelp')) return
+  e.preventDefault()
+  $('shortcuts').click()
+}, true)
+
+// The bar under the editor changes its height: drag (mouse or touch) or arrow keys. The width stays the page's.
+const demoBox = $('demo')
+const resizer = $('demo-resize')
+const setHeight = (h) => {
+  const max = Math.round(innerHeight * 2)
+  const height = Math.round(Math.max(240, Math.min(h, max)))
+  demoBox.style.height = `${height}px`
+  resizer.setAttribute('aria-valuenow', height)
+  resizer.setAttribute('aria-valuemax', max)
+}
+resizer.addEventListener('pointerdown', (e) => {
+  e.preventDefault() // no text selection while dragging
+  resizer.setPointerCapture(e.pointerId)
+  resizer.classList.add('dragging')
+  const startY = e.clientY
+  const start = demoBox.offsetHeight
+  const move = (ev) => setHeight(start + ev.clientY - startY)
+  resizer.addEventListener('pointermove', move)
+  // lostpointercapture comes after pointerup and after pointercancel (e.g. the phone takes over the touch)
+  resizer.addEventListener('lostpointercapture', () => {
+    resizer.removeEventListener('pointermove', move)
+    resizer.classList.remove('dragging')
+  }, { once: true })
+})
+resizer.addEventListener('keydown', (e) => {
+  const step = { ArrowDown: 40, ArrowUp: -40 }[e.key]
+  if (step) setHeight(demoBox.offsetHeight + step)
+  else if (e.key === 'Home') setHeight(240)
+  else return
+  e.preventDefault()
+})

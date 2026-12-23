@@ -1,0 +1,16 @@
+﻿{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "NodeNext", /* relative imports end in .js, so the types work in every setup (bundlers and node16 / nodenext) */
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2020", "DOM"],
+    "strict": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "skipLibCheck": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/testing.ts"]
+}

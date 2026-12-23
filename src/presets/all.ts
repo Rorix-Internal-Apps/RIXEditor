@@ -1,0 +1,12 @@
+import type { Feature } from '../features/feature.js'
+import { allFeatures } from '../features/index.js'
+
+// See essentials.ts. The one preset that imports every feature (that is what it is for): only an app that imports
+// `all` downloads them.
+
+/**
+ * Every opt-in feature: `use: [all]`, then `features: { emoji: false }` for the few you don't want (their code is
+ * still downloaded). Features that need your data do nothing until you give it: image and file upload by address
+ * only, mentions shows no suggestions, templates and styles have no list (`features: { image: { upload } }`).
+ */
+export const all: readonly Feature<any>[] = /*#__PURE__*/ Object.freeze(/*#__PURE__*/ allFeatures.filter((f) => !f.defaultOn))

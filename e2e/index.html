@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browser tests</title>
+    <style>
+      body { margin: 16px; font-family: system-ui, sans-serif; }
+      #editor { height: 420px; }
+    </style>
+  </head>
+  <body>
+    <div id="editor"></div>
+    <script type="module">
+      // The page the browser tests drive: make(options) builds a fresh editor; window.api is the current one (not window.editor: the element with id="editor" already has that name).
+      import '../src/style.css'
+      import { createEditor } from '../src/index.ts'
+
+      window.make = (options = {}) => {
+        window.api?.destroy()
+        window.api = createEditor(document.getElementById('editor'), options)
+      }
+      window.ready = true
+    </script>
+  </body>
+</html>

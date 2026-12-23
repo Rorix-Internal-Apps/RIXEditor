@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RIXEditor</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="nav">
+        <a class="brand" href="#"><img class="logo" src="./logo.svg" alt="" />RIXEditor</a>
+        <span class="grow"></span>
+        <span class="nav-links">
+          <a href="#build">Build</a>
+          <a href="https://github.com/Rorix-Internal-Apps/RIXEditor/blob/main/docs/GUIDE.md">Docs</a>
+          <a href="https://github.com/Rorix-Internal-Apps/RIXEditor">GitHub</a>
+        </span>
+        <button class="btn theme-toggle" id="site-theme" type="button" aria-label="Dark mode" aria-pressed="false">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>
+        </button>
+        <a class="btn primary" href="#build">Get started</a>
+      </nav>
+
+      <header class="hero">
+        <h1>Rich text editing, <span>zero bloat.</span></h1>
+        <p>Framework-free. Works everywhere. From 84 kB, everything included.</p>
+        <button class="install" id="install" type="button"><code>npm i @rorix/rixeditor</code><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" /><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" /></svg></button>
+      </header>
+
+      <div class="demo" id="demo" aria-label="Try the editor"></div>
+      <div class="demo-resize" id="demo-resize" role="separator" aria-orientation="horizontal" aria-controls="demo" aria-label="Editor height: drag, or use the arrow keys" aria-valuemin="240" tabindex="0"></div>
+      <p class="demo-hint"><button class="hint-btn" id="shortcuts" type="button">Keyboard shortcuts</button><span class="muted">or press <kbd id="shortcut-key">Ctrl /</kbd> in the editor</span></p>
+
+      <section class="build" id="build">
+        <h2>Build your editor</h2>
+        <p class="muted">Choose a starting point, turn features on or off, and copy your ready to use code.</p>
+
+        <div class="presets" id="presets" role="radiogroup" aria-label="Starting point"></div>
+
+        <div class="builder card">
+          <div class="picker">
+            <div class="picker-head">
+            <div class="row">
+              <span class="label">Import</span>
+              <div class="seg" id="mode"><button type="button" data-value="full" aria-pressed="false">Everything</button><button type="button" data-value="core" aria-pressed="true">/core + pick</button></div>
+              <span class="label">Editor theme</span>
+              <div class="seg" id="theme"><button type="button" data-value="" aria-pressed="true">Page</button><button type="button" data-value="light" aria-pressed="false">Light</button><button type="button" data-value="dark" aria-pressed="false">Dark</button><button type="button" data-value="auto" aria-pressed="false">System</button></div>
+            </div>
+            <div class="search-box"><input class="search" id="search" type="search" placeholder="Search features…" aria-label="Search features" /></div>
+            </div>
+            <div class="groups" id="groups"></div>
+          </div>
+
+          <div class="output">
+            <div class="tabs" role="tablist">
+              <button role="tab" aria-selected="true" data-tab="code">Code</button>
+              <button role="tab" aria-selected="false" data-tab="html">HTML page</button>
+              <button role="tab" aria-selected="false" data-tab="out">Output</button>
+            </div>
+            <div class="code-box">
+              <button class="copy" id="copy" type="button" aria-label="Copy code"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" /><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" /></svg>Copy</button>
+              <pre class="code" id="code"></pre>
+            </div>
+            <div class="size"><span class="size-label">Your app downloads<small id="size-note">ProseMirror included</small></span><div class="bar"><b id="size-bar"></b></div><strong id="size">–</strong><span>gzip</span></div>
+          </div>
+        </div>
+      </section>
+      <footer class="muted">MIT · Made by Rorix Technologies</footer>
+    </div>
+    <div class="sr-only" id="announce" aria-live="polite"></div>
+    <script type="module" src="./site.js"></script>
+  </body>
+</html>
