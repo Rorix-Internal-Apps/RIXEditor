@@ -14,13 +14,13 @@
 
 ## Why this editor
 
-- **Fast to load:** from 84 kB (gzip, everything included) for the basics; your app downloads only the features it uses.
-- **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch.
+- **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
+- **Everything included, free:** tables, mentions, paste from Word and Google Docs, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
+- **Fast to load:** from 84 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
+- **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
+- **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
 - **Safe by default:** pasted and loaded HTML is cleaned; scripts and unsafe links never get in.
-- **Easy to style:** light and dark themes; your brand colour with one CSS line.
-- **Accessible:** full keyboard use, screen reader labels, WCAG AA colours.
-- **Saves clean data:** versioned JSON to store, clean HTML to show.
-- **Free for commercial use:** MIT licence, no licence key, no paid tier.
+- **Easy to style and accessible:** light and dark themes, your brand colour with one CSS line, full keyboard use, screen reader labels, WCAG AA colours.
 
 ## Quick start
 
