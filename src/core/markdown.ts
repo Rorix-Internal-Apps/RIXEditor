@@ -1,21 +1,39 @@
-// Markdown → DOM, for answers that come back as Markdown (AI). Our own short reader of the common subset:
-// headings, paragraphs, line breaks, bullet / numbered lists (nested), quotes, code blocks, lines, **bold**, *italic*,
-// ~~strike~~, `code`, [links](url). Elements are made with createElement / textContent (never parsed as HTML), and the
-// result still goes through the schema parser, which keeps only what the schema knows and checks link addresses.
-// Knows no feature.
+// Markdown → DOM, for Markdown content (the markdown feature) and AI answers. Our own short reader of the common subset:
+// headings, paragraphs, line breaks, bullet / numbered lists (nested), task lists (- [ ] / - [x]), quotes, code blocks,
+// lines, **bold**, *italic*, ~~strike~~, `code`, [links](url), ![pictures](src), backslash escapes (any punctuation).
+// Elements are made with createElement / textContent (never parsed as HTML), and the result still goes through the
+// schema parser, which keeps only what the schema knows and checks link and picture addresses. Knows no feature.
 
 const LIST = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/
+const TASK = /^\[([ xX])\]\s+/
 const FENCE = /^ *(```|~~~)\s*([\w+-]*)/
 const RULE = /^ *([-*_])( *\1){2,} *$/
 /** A line that ends a paragraph (a new block starts). */
 const STARTS = /^ *(#{1,6}\s|>|```|~~~|[-*+]\s|\d{1,9}[.)]\s)/
-const INLINE =
-  /\\([\\`*_~[\]()#>!-])|`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\s](?:.*?[^*\s])?)\*|(?<!\w)_([^_\s](?:.*?[^_\s])?)_(?!\w)|\[([^\]]+)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g
+const ESCAPED = /\\([!-/:-@[-`{-~])/g // any ASCII punctuation, as in CommonMark
+const TEXT = String.raw`((?:\\.|[^\\\]])*)` // a link's text or a picture's alt: up to an unescaped ]
+const ADDRESS = String.raw`\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)`
+const INLINE = new RegExp(
+  String.raw`\\([!-/:-@[-` + '`' + String.raw`{-~])|!\[` + TEXT + String.raw`\]` + ADDRESS +
+    String.raw`|` + '`([^`]+)`' + String.raw`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\s](?:.*?[^*\s])?)\*|(?<!\w)_([^_\s](?:.*?[^_\s])?)_(?!\w)|\[` +
+    TEXT + String.raw`\]` + ADDRESS,
+  'g',
+)
 
 /** Markdown text → a detached `<div>` holding the elements. */
 export function markdownToDOM(markdown: string, doc: Document): HTMLElement {
   const root = doc.createElement('div')
-  blocks(markdown.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n'), root)
+  // Tabs → 4 spaces for indentation, but not inside code blocks (code keeps its tabs)
+  let fence = ''
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n').map((line) => {
+    if (fence) {
+      if (line.trimStart().startsWith(fence)) fence = ''
+      return line
+    }
+    fence = FENCE.exec(line)?.[1] ?? ''
+    return line.replace(/\t/g, '    ')
+  })
+  blocks(lines, root)
   return root
 }
 
@@ -65,10 +83,13 @@ function list(lines: string[], i: number, indent: number, parent: HTMLElement): 
   const box = parent.appendChild(doc.createElement(numbered(first[2]) ? 'ol' : 'ul'))
   const start = parseInt(first[2], 10)
   if (start > 1) box.setAttribute('start', String(start))
+  const tasks = !numbered(first[2]) && TASK.test(first[3]) // - [ ] / - [x]: a checklist (read by its feature's rules)
+  if (tasks) box.setAttribute('data-checklist', '')
   let m: RegExpExecArray | null
   while (i < lines.length && (m = LIST.exec(lines[i])) && m[1].length === indent && numbered(m[2]) === numbered(first[2])) {
     const inner = indent + m[2].length + 1 // where the item's text starts
-    const body = [m[3]]
+    const task = tasks ? TASK.exec(m[3]) : null
+    const body = [task ? m[3].slice(task[0].length) : m[3]]
     for (i++; i < lines.length; i++) {
       const next = lines[i]
       const indented = next.length - next.trimStart().length > indent
@@ -76,7 +97,9 @@ function list(lines: string[], i: number, indent: number, parent: HTMLElement): 
       if (next.trim() ? !indented : !(lines[i + 1] && lines[i + 1].length - lines[i + 1].trimStart().length > indent)) break
       body.push(next.replace(new RegExp(`^ {0,${inner}}`), ''))
     }
-    blocks(body, box.appendChild(doc.createElement('li')))
+    const item = box.appendChild(doc.createElement('li'))
+    if (tasks) item.setAttribute('data-checked', String(!!task && task[1] !== ' '))
+    blocks(body, item)
   }
   return i
 }
@@ -100,11 +123,15 @@ function inline(text: string, parent: HTMLElement) {
     plain(text.slice(last, m.index))
     last = m.index! + m[0].length
     if (m[1]) parent.append(m[1])
-    else if (m[2]) add('code', m[2], false)
-    else if (m[3] || m[4]) add('strong', m[3] || m[4])
-    else if (m[5]) add('s', m[5])
-    else if (m[6] || m[7]) add('em', m[6] || m[7])
-    else add('a', m[8]).setAttribute('href', m[9])
+    else if (m[3]) {
+      const img = add('img', '', false)
+      img.setAttribute('src', m[3])
+      img.setAttribute('alt', m[2].replace(ESCAPED, '$1'))
+    } else if (m[4]) add('code', m[4], false)
+    else if (m[5] || m[6]) add('strong', m[5] || m[6])
+    else if (m[7]) add('s', m[7])
+    else if (m[8] || m[9]) add('em', m[8] || m[9])
+    else add('a', m[10]).setAttribute('href', m[11])
   }
   plain(text.slice(last))
 }

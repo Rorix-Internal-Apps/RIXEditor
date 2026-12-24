@@ -4,6 +4,7 @@ import type { Content } from './content.js'
 import type { HeadingLevel } from './features/heading.js'
 import type { ColorOption } from './features/colors.js'
 import type { CodeLanguage } from './features/codeBlock.js'
+import type { SubmitOptions } from './features/submit.js'
 import type { BulletListStyle, NumberedListStyle } from './features/listStyles.js'
 import type { NewTabMode } from './features/link.js'
 import type { CharacterGroup } from './features/specialCharacters.js'
@@ -93,6 +94,11 @@ export interface Features {
   callout?: boolean
   /** Code block with a language dropdown. `true` = common languages. `{ languages: [{ label: 'Go', value: 'go' }] }` = your own list. Opt-in. */
   codeBlock?: boolean | { languages: CodeLanguage[] }
+  /**
+   * Enter sends: `{ onSubmit: () => send() }` (chat style; Shift+Enter is a new line), or `key: 'Mod-Enter'` for Ctrl/Cmd+Enter.
+   * Open lists (mentions, slash menu), code blocks and IME typing keep their Enter. Return `false` from `onSubmit` for a normal Enter. Opt-in.
+   */
+  submit?: boolean | SubmitOptions
   /** Horizontal line (`<hr>`). Opt-in. */
   horizontalLine?: boolean
   /** To-do checklist with clickable checkboxes (Ctrl/Cmd+Enter ticks). Opt-in. */
@@ -172,6 +178,8 @@ export interface Features {
   lineBreak?: boolean
   /** Markdown while typing: `# ` heading, `- ` bullets, `1. ` numbers, `[ ] ` checklist, `> ` quote, ``` code block, `---` line, `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` (only for features that are on). Backspace right after undoes it. Opt-in. */
   markdownShortcuts?: boolean
+  /** Markdown in and out: `editor.getMarkdown()` and `editor.setContent(text, { format: 'markdown' })`. JSON stays the format to save. Opt-in. */
+  markdown?: boolean
   /** Smart typing: `--` → —, `...` → …, curly quotes and apostrophes, `->` → →, `<-` → ←, `(c)` ©, `(r)` ®, `(tm)` ™. Never in code; Backspace right after undoes it. Opt-in. */
   smartTyping?: boolean
   /** Slash menu: `/` at the start of a line or after a space opens a list of blocks to insert (headings, lists, quote, code, line, table, image, video, templates), filtered as you type. Opt-in. */

@@ -4,6 +4,8 @@ Everything in detail. New here? Start with the [README](../README.md).
 
 - [Install and methods](#install-and-methods)
 - [Two ways to import: everything, or only what you use](#two-ways-to-import-everything-or-only-what-you-use)
+- [Without a build tool](#without-a-build-tool)
+- [Strict security (Content Security Policy)](#strict-security-content-security-policy)
 - [Size](#size)
 - [Theme: light, dark and your own colours](#theme-light-dark-and-your-own-colours)
 - [Configuration](#configuration)
@@ -14,6 +16,8 @@ Everything in detail. New here? Start with the [README](../README.md).
 - [AI assistant](#ai-assistant)
 - [Character and word limit](#character-and-word-limit)
 - [Paste as plain text](#paste-as-plain-text)
+- [Enter sends (chat)](#enter-sends-chat)
+- [Markdown](#markdown)
 - [Accessibility (keyboard and screen readers)](#accessibility-keyboard-and-screen-readers)
 - [HTML without an editor](#html-without-an-editor)
 - [Features](#features)
@@ -36,10 +40,16 @@ editor.getHTML()               // clean HTML, e.g. '<h1>Title</h1><p>Text</p>'
 editor.getText()               // plain text, one line per block, e.g. 'Title\nText' (search, previews, SMS)
 editor.setContent(otherJson)   // replaces the document, clears undo history (does not call onChange)
 editor.setContent('<p>Hi</p>') // HTML is cleaned: scripts, images, styles, unknown tags are removed
+editor.setContent('**Hi**', { format: 'markdown' }) // Markdown (markdown feature), cleaned the same way
+editor.getMarkdown()           // the document as Markdown (markdown feature), e.g. for chat messages
 editor.setEditable(false)      // read-only (true = editable again)
 editor.getStats()              // { words: 12, characters: 64 }
 editor.onFocus(() => {})       // the focus came into the editor (returns a remover, like onChange)
 editor.onBlur(() => save())    // the focus left the whole editor (moving to its toolbar or popups doesn't count)
+editor.focus()                 // focus the text, the cursor where it was (e.g. after a click on your Send button)
+editor.insertText('😀')        // types at the cursor, replacing the selection; one Undo step (a new line = a line break)
+editor.onFiles((files, how) => tray.add(files)) // pasted / dropped files no feature takes: to your own attachment tray
+editor.setContent('')          // empty the editor (e.g. after sending a message)
 editor.isEmpty()               // true when it's one empty paragraph, e.g. to disable a Send button
 editor.isDirty()               // changed since loading or markClean()? (back to the same text = not dirty)
 editor.markClean()             // after you saved: isDirty() is false until the next change
@@ -112,10 +122,59 @@ createEditor(el, {
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 13.3 kB, with a table about 17.3 kB,
-  with `essentials` about 20 kB, with `standard` about 30 kB, with `all` about 71 kB, the full import about 71 kB. `npm run build` checks that `/core` stays under 15 kB.
-  What an app really downloads (minified, gzip, ProseMirror included): about 84 kB for the basics, 112 kB with
-  `standard`, 152 kB with everything (`npm run sizes:demo` measures these for the demo site).
+- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 14.8 kB, with a table about 18.9 kB,
+  with `essentials` about 21.5 kB, with `standard` about 32 kB, with `all` about 75 kB, the full import about 74 kB. `npm run build` checks that `/core` stays under 15 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 84 kB for the basics, 113 kB with
+  `standard`, 155 kB with everything (`npm run sizes:demo` measures these for the demo site).
+
+## Without a build tool
+
+For pages without Vite, webpack or another bundler, the package has a browser build in `dist/browser/`: plain ES
+modules with ProseMirror inside and no bare imports (`import … from 'prosemirror-state'` needs a bundler or an import
+map). Serve the files from your own site (copy `node_modules/@rorix/rixeditor/dist/browser/` and `dist/style.css`) or
+use a CDN:
+
+```html
+<link rel="stylesheet" href="/vendor/rixeditor/style.css" />
+<div id="editor" aria-label="Message"></div>
+<script type="module" src="/js/app.js"></script>
+```
+
+```js
+// /js/app.js
+import { createEditor } from '/vendor/rixeditor/browser/core.js'
+import { mentions, strikethrough } from '/vendor/rixeditor/browser/features.js'
+
+const editor = createEditor(document.getElementById('editor'), { use: [mentions, strikethrough], features: { mentions: { /* … */ } } })
+```
+
+- Three entries, as with npm: `index.js` (every feature), `core.js` (the basics + `use`) and `features.js` (the
+  opt-in features and presets). They share their chunks in `chunks/`, so ProseMirror is downloaded once; keep the
+  folder together.
+- `core.js` with the basics is about 83 kB (gzip, ProseMirror included); `features.js` brings every opt-in feature
+  (about 62 kB more), whichever you `use`. With a bundler, `@rorix/rixeditor/core` stays the smaller choice.
+- It runs under a strict Content Security Policy too: see the next section.
+
+## Strict security (Content Security Policy)
+
+Every feature works under a strict policy such as
+`default-src 'self'; script-src 'self'; style-src 'self'`: no inline scripts, no `unsafe-eval`, no `'unsafe-inline'`
+for styles, no import map, no nonce.
+
+- **Styles are set through the browser's style API** (`element.style`), never as a `style="…"` attribute or a
+  `<style>` element, which such a policy blocks. So text colour, highlight, font, font size, alignment, line
+  height, indent, image and video size / position, columns, table column widths and print page numbers all work.
+- **Loading and pasting HTML keep their styles.** Chrome and Safari don't read the styles of HTML parsed under such
+  a policy, so the editor reads them from the `style` attribute itself. Only the styles the editor knows are kept,
+  with their values checked, as always.
+- **Console messages you may see:** while it reads styled HTML (`setContent(html)`, a paste from a web page or Word),
+  Chrome and Safari log "Applying inline style violates…" / "Refused to apply a stylesheet…" for that HTML. That is
+  the browser refusing the HTML's own styles in its throwaway copy; the editor still gets them, and nothing is lost.
+  If your policy has `report-uri` / `report-to`, these show up there too.
+- **Showing saved messages:** use `contentToDOM(saved)` (no HTML string, no `innerHTML`; see
+  "HTML without an editor"). `element.innerHTML = contentToHTML(saved)` also works, but a strict policy then drops
+  its styles (colours, sizes, alignment).
+- The stylesheet is a file (`style.css`), so `style-src 'self'` allows it; serve it from your own site.
 
 ## Size
 
@@ -358,6 +417,22 @@ createEditor(el, {
 - **Download button:** browsers download right away only for files on your own site. For files on another site (a CDN, cloud storage) they open the file instead, unless your server sends `Content-Disposition: attachment`.
 - `file: true` only shows saved files (no button), e.g. on a read-only page. With `/core`: `use: [file]`.
 
+### Your own attachment tray (onFiles)
+Chat apps often keep files out of the text and send them next to the message. Give the editor a listener: pasted or
+dropped files go to it instead of the text.
+```js
+const stop = editor.onFiles((files, how) => {   // how: 'paste' or 'drop'
+  for (const file of files) tray.add(file)       // your own list / upload
+})
+```
+- Features take their files first: with `image: { upload }` pictures still go into the text and the listener gets the
+  rest. Leave `image` / `file` uploads off to get every file.
+- Without a listener a dropped file shows "this file type isn't allowed" (× closes it). The browser never opens a
+  file dropped on the editor either way.
+- A paste with text and HTML is pasted as text: Word, Excel and Google Docs also put a picture of the copied text on
+  the clipboard, and that picture is not sent to the listener.
+- Nothing happens in read-only. `stop()` removes the listener. Works with `/core` (no feature needed).
+
 ## Link preview
 Pasted and new links get a card with the page's title, text, picture and site, like Slack. Browsers can't read other sites, so your server does it:
 ```js
@@ -413,6 +488,54 @@ createEditor(el, { limit: { characters: 280, counter: false, onLimit: (stats) =>
 createEditor(el, { features: { heading: false, lists: false }, paste: { plainText: true } })
 ```
 
+## Enter sends (chat)
+
+```js
+const editor = createEditor(el, {
+  features: { submit: { onSubmit: send }, placeholder: 'Message…' },
+})
+function send() {
+  if (editor.isEmpty()) return
+  postMessage(editor.getContent())
+  editor.setContent('') // empty the box (doesn't call onChange)
+}
+```
+
+- **Enter** calls `onSubmit` instead of starting a new paragraph; **Shift+Enter** is a new line (a line break, also in
+  a list item).
+- Enter still does its own job where it has one: picking from an open mention or slash list, a new line in a code
+  block, confirming a word in an IME (Japanese, Chinese, Korean…).
+- `onSubmit` returning `false` = a normal Enter this time (e.g. while a message is still sending).
+- `key: 'Mod-Enter'` sends with **Ctrl/Cmd+Enter** instead and leaves Enter alone, e.g. for comment boxes. (With the
+  checklist on, Ctrl/Cmd+Enter then sends instead of ticking.)
+- Phones: Enter on the on-screen keyboard sends too. Many chat apps prefer a Send button there: create the editor
+  with `submit` only on devices with a real keyboard if you want that.
+- With `/core`: `use: [submit]` (from `/features`). `submit: true` (e.g. from `use: [all]`) does nothing.
+- Your own emoji picker or quick replies: `editor.insertText('😀')` types at the cursor, then `editor.focus()`.
+
+## Markdown
+
+For apps that store or send Markdown (chat messages, comments, notes). Opt-in: `features: { markdown: true }` (with `/core`: `use: [markdown]`).
+
+```js
+const editor = createEditor(el, { features: { markdown: true, strikethrough: true, code: true, link: true } })
+editor.setContent(message.text, { format: 'markdown' }) // e.g. editing a sent message
+send(editor.getMarkdown())                             // '**Hi** _there_, see [this](https://example.com)'
+```
+
+- **Written and read:** paragraphs, line breaks (a new line), `#` headings, `**bold**`, `_italic_`, `~~strike~~`,
+  `` `code` ``, `[links](url)`, `-` bullet and `1.` numbered lists (nested; the start number is kept), task lists
+  `- [ ]` / `- [x]`, `>` quotes, code blocks with three backticks and the language, `---` lines, `![pictures](src)`.
+  Only for features that are on; the rest of the Markdown stays text.
+- **Round trip:** Markdown this writes loads back to the same document, and `getMarkdown()` gives the same text back.
+  Text that looks like Markdown is escaped (`2 \* 3`, `\# not a heading`, `1\. not a list`); `snake_case` stays as is.
+- **What Markdown can't say is left out:** underline, colours, fonts, alignment, a space just inside bold or italic
+  (`**bold **` is written `**bold** `). Tables, callouts and columns keep their text as paragraphs; videos and link cards
+  are left out. A mention is written as its text (`@Ada Lovelace`): keep the ids with `mentionsOf(editor.getContent())`.
+- **Safe:** Markdown is read into elements (never parsed as HTML) and cleaned like `setContent(html)`: unsafe links and
+  pictures are dropped (their text stays), HTML tags in Markdown stay as text.
+- JSON (`getContent()`) stays the exact format: save it when you can, and use Markdown where your app needs text.
+
 ## Accessibility (keyboard and screen readers)
 
 - **Name the editor** like any form field: put `aria-label` (or `aria-labelledby`) on the element you give
@@ -439,6 +562,14 @@ With `/core`, pass the same `use` as the editor that saved it, so its tables, im
 `contentToHTML(savedJson, { use: [table, image] })` (from `@rorix/rixeditor/core`).
 Browser only (it needs `document`). To make it look exactly like in the editor, put it inside an
 element with our class (from `style.css`): `<div class="editor-content">…html…</div>`.
+
+To show it on the page, `contentToDOM` gives the same elements without an HTML string, so no `innerHTML` is needed
+(and styles survive a strict Content Security Policy):
+```js
+import { contentToDOM } from '@rorix/rixeditor'      // /core: contentToDOM(saved, { use: [table, image] })
+messageBox.classList.add('editor-content')
+messageBox.replaceChildren(contentToDOM(savedJson))  // a DocumentFragment; throws on invalid JSON
+```
 
 > **Saved format:** `{ version: 1, doc }`. `setContent` throws on JSON with an unknown version or
 > content that doesn't fit the editor. HTML never throws; unsupported parts are dropped.
@@ -486,6 +617,8 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Bullet list, Numbered list (click again to leave the list; on a heading: turns it into a list item) | Ctrl/Cmd+Shift+8 / 7 (as in Google Docs) · Enter: new item · Enter on empty item: leave list · Tab / Shift+Tab: indent / outdent |
 | Undo / Redo | Ctrl/Cmd+Z / Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z |
 | Placeholder (opt-in): grey hint text while the editor is empty; never saved | |
+| Markdown in / out (opt-in `markdown: true`): `getMarkdown()` and `setContent(text, { format: 'markdown' })`. See [Markdown](#markdown) | |
+| Enter sends (opt-in `submit: { onSubmit }`): Enter calls your function, e.g. to send a chat message. See [Enter sends](#enter-sends-chat) | Enter (or Ctrl/Cmd+Enter with `key: 'Mod-Enter'`) · Shift+Enter: new line |
 | Word count (opt-in): footer under the text with words and characters (emoji and accents count as one character) | |
 | Find and replace (opt-in): a panel under the toolbar. Matches are highlighted as you type ("2 of 7"); **Match case**, **Whole words**; **Replace** (the current match, then the next) and **Replace all** (one Undo). Read-only: find only | Ctrl/Cmd+F: open · Enter / Shift+Enter: next / previous · Enter in Replace: replace · Escape: close |
 | Format painter (opt-in): click it where the text has the look you want, then select other text: it gets the same text styles (bold, colour, size…; not links, not alignment). Turns off after one use | Select with Shift+arrows: releasing Shift applies it · Escape: cancel |

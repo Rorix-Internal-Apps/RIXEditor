@@ -7,11 +7,11 @@ import type { Schema } from 'prosemirror-model'
 import { createSchema } from './core/schema.js'
 import { toolbar, toolbarControls } from './core/toolbar.js'
 import { plainTextPaste, textStats, trailingLine } from './core/helpers.js'
-import { fileDrop } from './core/upload.js'
+import { fileDrop, type FilesListener } from './core/upload.js'
 import type { Limit } from './features/limit.js'
 import { allFeaturesOn, resolveFeatures, type Features, type ToolbarItem } from './config.js'
-import type { ActiveFeature, Feature } from './features/feature.js'
-import { type Content, contentToDoc, docToContent, docToHTML } from './content.js'
+import type { ActiveFeature, Feature, TextFormat } from './features/feature.js'
+import { type Content, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML } from './content.js'
 
 // The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (basics + `use`).
 // `available` = the feature code that entry loaded.
@@ -58,11 +58,17 @@ export interface Editor {
    */
   getText(): string
   /**
+   * The document as Markdown (needs the `markdown` feature): bold, italic, strike, code, links, headings, lists,
+   * task lists, quotes, code blocks, lines, pictures; mentions as their text; other formatting is left out.
+   */
+  getMarkdown(): string
+  /**
    * Replace the document with saved JSON or an HTML string. HTML is cleaned: anything the editor
    * doesn't support (scripts, links, images, styles, event attributes, turned-off features) is removed.
+   * `{ format: 'markdown' }`: the string is Markdown (needs the `markdown` feature), cleaned the same way.
    * Throws on JSON that doesn't fit the schema or has an unknown version. Clears undo history.
    */
-  setContent(content: Content | string): void
+  setContent(content: Content | string, options?: { format?: 'html' | 'markdown' }): void
   /**
    * Called after every edit (typing, toolbar, undo/redo) with the new JSON (not when content is loaded). Returns a function
    * that removes the listener. `{ wait: 1000 }` = once the edits pause for that many milliseconds, with the latest
@@ -81,6 +87,21 @@ export interface Editor {
   onFocus(listener: () => void): () => void
   /** Called when the focus leaves the whole editor (not when it moves to the toolbar or a popup). Returns a remover. */
   onBlur(listener: () => void): () => void
+  /**
+   * Pasted or dropped files that no feature takes (image / file uploads take theirs first) go to `listener` instead of
+   * the editor, e.g. to the app's own attachment tray: `how` is 'paste' or 'drop'. Without a listener a dropped file
+   * shows "this file type isn't allowed". A paste with text (Word adds a picture of the copied text) pastes the text.
+   * Not in read-only. Returns a function that removes the listener.
+   */
+  onFiles(listener: (files: File[], how: 'paste' | 'drop') => void): () => void
+  /** Puts the focus in the text, with the cursor where it was (e.g. after a click on the app's emoji or Send button). */
+  focus(): void
+  /**
+   * Types `text` at the cursor, replacing the selection, as one Undo step (e.g. an emoji from the app's picker). Keeps
+   * the text style at the cursor; a new line becomes a line break (a new line in a code block; a space with `lineBreak: false`).
+   * Clear the editor with `setContent('')`.
+   */
+  insertText(text: string): void
   /** True when the document is a single empty paragraph (e.g. to disable a Send button). */
   isEmpty(): boolean
   /** True when the content differs from what was last loaded (`content`, `setContent`) or marked saved (`markClean`). */
@@ -94,8 +115,12 @@ export interface Editor {
 export const contentToHTMLWith = (content: Content, available: Feature<any>[]): string =>
   docToHTML(contentToDoc(content, createSchema(allFeaturesOn(available))))
 
+/** Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
+export const contentToDOMWith = (content: Content, available: Feature<any>[]): DocumentFragment =>
+  docToFragment(contentToDoc(content, createSchema(allFeaturesOn(available))))
+
 /** Plugins from the enabled features (e.g. history), their shortcuts, normal typing keys, and the toolbar. */
-function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: NonNullable<EditorOptions['toolbar']>, plainText: boolean): Plugin[] {
+function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: NonNullable<EditorOptions['toolbar']>, plainText: boolean, files: Set<FilesListener>): Plugin[] {
   const bar = toolbarOption === true ? {} : Array.isArray(toolbarOption) ? { items: toolbarOption } : toolbarOption
   const controls = toolbarControls(schema, active)
   // A key used by several features (e.g. Enter in lists and checklists): each is tried in feature order until one acts.
@@ -106,7 +131,7 @@ function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: N
   return [
     trailingLine(), // first: before table keys
     plainTextPaste(plainText), // before the features' paste handling (Word cleanup, uploads)
-    fileDrop(), // dropped files: to the feature that takes them, else "not allowed"; the browser never opens them
+    fileDrop(files), // pasted / dropped files: to the feature that takes them, else the app (onFiles); the browser never opens them
     ...active.flatMap(({ feature, settings }) => feature.plugins?.(schema, settings, controls) ?? []),
     keymap(keys),
     keymap(baseKeymap),
@@ -123,9 +148,24 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   const { paste = {} } = options
   if (typeof paste !== 'object' || paste === null || (paste.plainText !== undefined && typeof paste.plainText !== 'boolean'))
     throw new Error('paste must be an object like { plainText: true }')
-  const plugins = createPlugins(editorSchema, active, options.toolbar ?? true, paste.plainText ?? false)
-  const createState = (content?: Content | string) =>
-    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : contentToDoc(content, editorSchema), plugins })
+  const fileListeners = new Set<FilesListener>()
+  const plugins = createPlugins(editorSchema, active, options.toolbar ?? true, paste.plainText ?? false, fileListeners)
+  // Text formats besides JSON and HTML come from features (markdown), so /core without them doesn't ship their code
+  const formats: Record<string, TextFormat> = Object.assign({}, ...active.map(({ feature, settings }) => feature.formats?.(editorSchema, settings)))
+  const textFormat = (name: string) => {
+    if (!formats[name]) throw new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
+    return formats[name]
+  }
+  const toDoc = (content: Content | string, format = 'html') => {
+    if (format === 'html') return contentToDoc(content, editorSchema)
+    if (format !== 'markdown') throw new Error(`format must be 'html' or 'markdown', got ${String(format)}`)
+    if (typeof content !== 'string') throw new TypeError(`${format} content must be a text`)
+    const doc = textFormat(format).parse(content)
+    doc.check() // text from outside: never skip the schema check
+    return doc
+  }
+  const createState = (content?: Content | string, format?: string) =>
+    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : toDoc(content, format), plugins })
   const listeners = new Set<(content: Content) => void>()
   const restarts = new Set<() => void>() // onChange({ wait }) listeners: restart their wait on every edit (no JSON needed)
   const waiting = new Set<() => void>() // onChange({ wait }) calls not made yet: made now (before loading, on destroy)
@@ -144,6 +184,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   let readOnly = false
   const view = new EditorView(element, {
     state: createState(options.content),
+    clipboardParser: clipboardParser(editorSchema), // pasted HTML keeps its styles under a strict CSP too
     attributes: (): Record<string, string> => ({
       class: 'editor-content', // our styles hook onto this, with or without the toolbar
       role: 'textbox',
@@ -183,15 +224,16 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   element.addEventListener('focusin', onFocusChange)
   element.addEventListener('focusout', onFocusChange)
   const removeTooltips = tooltips(element)
-  const listen = (set: Set<() => void>, listener: () => void) => (set.add(listener), () => set.delete(listener))
+  const listen = <T,>(set: Set<T>, listener: T) => (set.add(listener), () => set.delete(listener))
 
   return {
     getContent: () => docToContent(view.state.doc),
     getHTML: () => docToHTML(view.state.doc),
     getText: () => view.state.doc.textBetween(0, view.state.doc.content.size, '\n', (leaf) => leaf.type.spec.leafText?.(leaf) ?? ''),
     // Replaces the document and clears undo history. Does not call onChange listeners (a waiting one first gets the old content).
-    setContent(content) {
-      const state = createState(content) // first: bad content throws before anything changes
+    getMarkdown: () => textFormat('markdown').serialize(view.state.doc),
+    setContent(content, { format } = {}) {
+      const state = createState(content, format) // first: bad content throws before anything changes
       callWaiting()
       view.updateState(state)
       clean = view.state.doc
@@ -227,6 +269,20 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
     getStats: () => textStats(view.state.doc),
     onFocus: (listener) => listen(focusListeners, listener),
     onBlur: (listener) => listen(blurListeners, listener),
+    onFiles: (listener) => listen(fileListeners, listener),
+    focus: () => view.focus(),
+    insertText(text) {
+      if (typeof text !== 'string') throw new TypeError(`insertText needs a text, got ${typeof text}`)
+      const { tr } = view.state
+      const lineBreak = editorSchema.nodes.hard_break
+      if (tr.selection.$from.parent.type.spec.code) tr.insertText(text)
+      else
+        text.split(/\r\n?|\n/).forEach((line, i) => {
+          if (i) lineBreak ? tr.replaceSelectionWith(lineBreak.create()) : tr.insertText(' ') // `lineBreak: false`: a space
+          if (line) tr.insertText(line)
+        })
+      if (tr.docChanged) view.dispatch(tr.scrollIntoView())
+    },
     isEmpty() {
       const { doc } = view.state
       return doc.childCount === 1 && doc.firstChild!.type === editorSchema.nodes.paragraph && doc.firstChild!.content.size === 0
@@ -241,6 +297,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
       restarts.clear()
       focusListeners.clear()
       blurListeners.clear()
+      fileListeners.clear()
       clearTimeout(checking)
       element.removeEventListener('focusin', onFocusChange)
       element.removeEventListener('focusout', onFocusChange)

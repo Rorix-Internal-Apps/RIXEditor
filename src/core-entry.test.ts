@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createEditor, contentToHTML } from './core-entry.js'
+import { createEditor, contentToDOM, contentToHTML } from './core-entry.js'
 import * as optional from './features-entry.js'
 import { createEditor as createFullEditor } from './index.js'
 import { allFeatures } from './features/index.js'
@@ -97,6 +97,13 @@ describe('@rorix/rixeditor/core (basics + use)', () => {
     expect(contentToHTML({ version: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] } })).toBe('<p>hi</p>')
     expect(contentToHTML(TABLE, { use: [table] })).toContain('cell')
     expect(() => contentToHTML(TABLE)).toThrow()
+  })
+
+  it('contentToDOM takes the same use and gives the same elements', () => {
+    const box = document.createElement('div')
+    box.append(contentToDOM(TABLE, { use: [table] }))
+    expect(box.innerHTML).toBe(contentToHTML(TABLE, { use: [table] }))
+    expect(() => contentToDOM(TABLE)).toThrow()
   })
 })
 

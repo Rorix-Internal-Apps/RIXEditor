@@ -1,4 +1,4 @@
-import type { MarkSpec, NodeSpec, Schema } from 'prosemirror-model'
+import type { MarkSpec, Node as ProseMirrorNode, NodeSpec, Schema } from 'prosemirror-model'
 import type { Command, EditorState, Plugin } from 'prosemirror-state'
 
 /** An icon button, e.g. Bold. */
@@ -149,6 +149,17 @@ export interface Feature<S = true> {
   plugins?: (schema: Schema, settings: S, controls: Record<string, ToolbarControl>) => Plugin[]
   /** Toolbar controls by toolbar name (the names in `ToolbarItem`). */
   toolbar?: (schema: Schema, settings: S) => Record<string, ToolbarControl>
+  /**
+   * Text formats this feature reads and writes, by name (e.g. 'markdown': `setContent(text, { format })`, `getMarkdown()`).
+   * `parse` gets text from outside: the editor checks the result (`doc.check()`).
+   */
+  formats?: (schema: Schema, settings: S) => Record<string, TextFormat>
+}
+
+/** A text format besides JSON and HTML (see `Feature.formats`). */
+export interface TextFormat {
+  parse: (text: string) => ProseMirrorNode
+  serialize: (doc: ProseMirrorNode) => string
 }
 
 /** A feature that is on in one editor, with its settings. (`any`: each feature has its own settings type.) */

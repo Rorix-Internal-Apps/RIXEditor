@@ -244,11 +244,11 @@ export const image: Feature<ImageSettings> = {
       toDOM(node) {
         const figure = document.createElement('figure')
         const style = boxStyle(node.attrs.width, node.attrs.align)
-        if (style) figure.setAttribute('style', style)
+        if (style) figure.style.cssText = style // CSSOM: a style attribute set from code is blocked by a strict CSP
         const img = document.createElement('img')
         img.setAttribute('src', node.attrs.src)
         img.setAttribute('alt', node.attrs.alt)
-        if (node.attrs.width) img.setAttribute('style', 'width: 100%')
+        if (node.attrs.width) img.style.width = '100%'
         figure.append(img)
         return { dom: figure, contentDOM: figure }
       },

@@ -1,5 +1,5 @@
 import type { Features } from './config.js'
-import { createEditorWith, contentToHTMLWith, type Editor, type EditorOptions } from './editor.js'
+import { createEditorWith, contentToDOMWith, contentToHTMLWith, type Editor, type EditorOptions } from './editor.js'
 import type { Content } from './content.js'
 import { basicFeatures } from './features/basics.js'
 import type { Feature } from './features/feature.js'
@@ -12,6 +12,7 @@ import { FEATURE_ORDER } from './features/order.js'
 export { CONTENT_VERSION, type Content, type DocJSON } from './content.js'
 export type { Features, HeadingLevel, ToolbarItem, StyleOption, TemplateOption, ColorOption, ColorConfig, CodeLanguage, BulletListStyle, NumberedListStyle, NewTabMode, CharacterGroup, EmojiGroup, UploadAdapter, VideoProvider, MentionItem, Mention, MentionTrigger, MentionsConfig, FileInfo, FileOptions } from './config.js'
 export type { Limit } from './features/limit.js'
+export type { SubmitOptions } from './features/submit.js'
 export type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.js'
 export type { AIConfig, AIAction, AIRequest, AIAnswer, AIRun, AIEvent, AIMessages, AIFormat } from './features/ai.js'
 export type { Editor } from './editor.js'
@@ -48,3 +49,10 @@ export function createEditor(element: HTMLElement, options: CoreEditorOptions = 
  * blocks and styles are read (`contentToHTML(content, { use: [table] })`). Browser only (needs `document`).
  */
 export const contentToHTML = (content: Content, { use }: { use?: CoreEditorOptions['use'] } = {}): string => contentToHTMLWith(content, load(use).available)
+
+/**
+ * Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
+ * page with a strict CSP: `messageBox.replaceChildren(contentToDOM(saved, { use }))`. Put `editor-content` on that box
+ * for the editor's look. Same elements as `contentToHTML`, same `use`. Throws on invalid JSON. Browser only.
+ */
+export const contentToDOM = (content: Content, { use }: { use?: CoreEditorOptions['use'] } = {}): DocumentFragment => contentToDOMWith(content, load(use).available)

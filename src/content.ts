@@ -35,7 +35,25 @@ function jsonToDoc(content: Content, schema: Schema): Node {
  */
 function htmlToDoc(html: string, schema: Schema): Node {
   const dom = new DOMParser().parseFromString(html, 'text/html')
-  return SchemaParser.fromSchema(schema).parse(dom.body)
+  return SchemaParser.fromSchema(schema).parse(readStyles(dom.body))
+}
+
+/**
+ * Under a strict CSP (`style-src` without 'unsafe-inline') Chrome and Safari leave `el.style` empty in parsed HTML, so
+ * colours, sizes and alignment would be lost. Setting it from the attribute (CSSOM) is allowed. The elements are inert
+ * (a parsed or detached document); the schema still keeps only the styles it knows, with their values checked.
+ */
+export function readStyles<T extends ParentNode>(root: T): T {
+  for (const el of root.querySelectorAll<HTMLElement>('[style]')) el.style.cssText = el.getAttribute('style')!
+  return root
+}
+
+/** The schema's parser for pasted and dropped HTML, reading styles under a strict CSP too (`readStyles`). */
+export function clipboardParser(schema: Schema): SchemaParser {
+  const parser = SchemaParser.fromSchema(schema)
+  return Object.assign(Object.create(parser) as SchemaParser, {
+    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(readStyles(dom), options),
+  })
 }
 
 /** Document → clean HTML, built from the document (not the editor's screen), so no editor classes or attributes. */
@@ -46,6 +64,10 @@ export function docToHTML(doc: Node): string {
 /** Document → a detached `<div>` holding its HTML elements (built by the serializer, never parsed from a string). */
 export function docToDOM(doc: Node): HTMLElement {
   const div = document.createElement('div')
-  div.append(DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document }))
+  div.append(docToFragment(doc))
   return div
 }
+
+/** Document → its HTML elements in a fragment (serializer DOM: no HTML string, no innerHTML; styles set through CSSOM). */
+export const docToFragment = (doc: Node): DocumentFragment =>
+  DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document }) as DocumentFragment

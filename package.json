@@ -1,7 +1,7 @@
 {
   "name": "@rorix/rixeditor",
   "version": "0.1.0",
-  "description": "Fast, modern rich text (WYSIWYG) editor for any web app: Angular, React, Vue, Svelte or plain JavaScript. TypeScript, clean JSON output, 56 optional features, built on ProseMirror. Free for commercial use (MIT).",
+  "description": "Fast, modern rich text (WYSIWYG) editor for any web app: Angular, React, Vue, Svelte or plain JavaScript. TypeScript, clean JSON output, 58 optional features, built on ProseMirror. Free for commercial use (MIT).",
   "license": "MIT",
   "keywords": [
     "rich-text-editor",
@@ -52,10 +52,13 @@
       "types": "./dist/features-entry.d.ts",
       "import": "./dist/features.js"
     },
-    "./style.css": "./dist/style.css"
+    "./style.css": "./dist/style.css",
+    "./browser/*": "./dist/browser/*"
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/GUIDE.md",
+    "docs/AI.md"
   ],
   "sideEffects": [
     "*.css"
@@ -67,7 +70,7 @@
   "scripts": {
     "dev": "vite --open /demo/",
     "test:browsers": "playwright test",
-    "build": "vite build && tsc && node scripts/size-check.mjs",
+    "build": "vite build && vite build -c vite.browser.config.ts && tsc && node scripts/size-check.mjs",
     "build:site": "vite build -c vite.site.config.ts",
     "prepublishOnly": "npm test && npm run build",
     "sizes:demo": "node scripts/demo-sizes.mjs",

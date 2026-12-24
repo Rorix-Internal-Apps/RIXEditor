@@ -40,7 +40,7 @@ describe('print (opt-in)', () => {
     expect(content.innerHTML).toBe(editor.getHTML())
     expect(content.dataset.theme).toBe('light')
     expect(doc.head.querySelector('style')?.textContent).toContain('.app-style')
-    expect(doc.head.lastElementChild!.textContent).toContain('@bottom-center { content: counter(page) " / " counter(pages)') // our page number
+    expect([...doc.adoptedStyleSheets[0].cssRules].map((rule) => rule.cssText).join()).toContain('@bottom-center { content: counter(page) " / " counter(pages)') // our page number, CSP-safe (no <style>)
     expect(iframe!.getAttribute('aria-hidden')).toBe('true')
     await settle()
     expect(printed).toHaveBeenCalledOnce()

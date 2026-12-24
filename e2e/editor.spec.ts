@@ -302,6 +302,28 @@ test('--re-color / --re-radius: unset keeps the default look; set, the shades fo
   expect(await color('--re-accent')).toMatch(/^color\(srgb 0\.856\d* 0\.536\d* 0\.604\d*\)$|^rgb\(218, 137, 154\)$/) // lighter in dark
 })
 
+test('Enter sends (submit): Enter calls onSubmit, Shift+Enter is a new line', async ({ page }, info) => {
+  // Android Chrome: ProseMirror leaves every Enter keydown to the browser (and its own DOM reading), so a Shift+Enter
+  // there isn't a real one; phones' on-screen keyboards have no Shift+Enter anyway
+  const android = info.project.name === 'android'
+  const text = await open(page)
+  await page.evaluate(() => {
+    ;(window as any).sent = []
+    window.make({ content: '<p></p>', features: { submit: { onSubmit: () => ((window as any).sent.push(window.api.getText()), window.api.setContent('')) } } })
+  })
+  await text.click()
+  await page.keyboard.type('Hi')
+  if (!android) {
+    await page.keyboard.press('Shift+Enter') // a line break (iPhone / iPad: ProseMirror's own Enter there, a new paragraph)
+    await page.keyboard.type('there')
+  }
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => (window as any).sent)).toEqual([android ? 'Hi' : 'Hi\nthere'])
+  expect(await html(page)).toBe('<p></p>')
+  await page.keyboard.type('Again') // the focus stays in the box
+  expect(await html(page)).toBe('<p>Again</p>')
+})
+
 test('read-only: typing changes nothing', async ({ page }) => {
   const text = await open(page, { content: '<p>Fixed</p>' })
   await page.evaluate(() => window.api.setEditable(false))

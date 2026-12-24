@@ -3,7 +3,7 @@
 // Sizes are our own code, gzipped, not minified (ProseMirror is a dependency, so it's left out), like the build output.
 import { build } from 'vite'
 import { gzipSync } from 'node:zlib'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -77,6 +77,14 @@ try {
   const css = readFileSync(`${dist}/style.css`, "utf8")
   if (!css.includes("light-dark(") || css.includes("lightningcss")) errors.push("dist/style.css: light-dark() was rewritten (check cssTarget in vite.config.ts)")
   console.log(`style.css ${kB(gzipSync(css).length)} (gzip)`)
+  // The browser build (vite.browser.config.ts) must load without a bundler: no bare imports like "prosemirror-state"
+  const browserFiles = readdirSync(`${dist}/browser`, { recursive: true }).filter((f) => String(f).endsWith('.js'))
+  for (const file of browserFiles) {
+    const js = readFileSync(`${dist}/browser/${file}`, 'utf8')
+    if (/^\s*(?:import|export)\b[^'"\n]*["'](?![./])|\bimport\(\s*["'](?![./])/m.test(js)) errors.push(`dist/browser/${file} has a bare import (a browser can't load it without a bundler)`)
+  }
+  const browserCore = ['core.js', ...browserFiles.filter((f) => readFileSync(`${dist}/browser/core.js`, 'utf8').includes(String(f).replace(/\\/g, '/')))]
+  console.log(`browser build: core with the basics ${kB(browserCore.reduce((n, f) => n + gzipSync(readFileSync(`${dist}/browser/${f}`)).length, 0))} · ${browserFiles.length} files (gzip, ProseMirror included)`)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }
