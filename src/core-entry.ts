@@ -1,5 +1,5 @@
 import type { Features } from './config.js'
-import { createEditorWith, contentToDOMWith, contentToHTMLWith, type Editor, type EditorOptions } from './editor.js'
+import { createEditorWith, contentToDOMWith, contentToHTMLWith, htmlToContentWith, repairContentWith, type Editor, type EditorOptions, type Repaired } from './editor.js'
 import type { Content } from './content.js'
 import { basicFeatures } from './features/basics.js'
 import type { Feature } from './features/feature.js'
@@ -15,7 +15,7 @@ export type { Limit } from './features/limit.js'
 export type { SubmitOptions } from './features/submit.js'
 export type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.js'
 export type { AIConfig, AIAction, AIRequest, AIAnswer, AIRun, AIEvent, AIMessages, AIFormat } from './features/ai.js'
-export type { Editor } from './editor.js'
+export type { CustomButton, Editor, Repaired } from './editor.js'
 /** A feature from @rorix/rixeditor/features, for `use`. */
 export type { Feature } from './features/feature.js'
 
@@ -46,13 +46,30 @@ export function createEditor(element: HTMLElement, options: CoreEditorOptions = 
 
 /**
  * Saved JSON → clean HTML, without creating an editor. Pass the same `use` as the editor that saved it, so its
- * blocks and styles are read (`contentToHTML(content, { use: [table] })`). Browser only (needs `document`).
+ * blocks and styles are read (`contentToHTML(content, { use: [table] })`). An HTML string is cleaned like
+ * `setContent(html)`. Browser only (needs `document`).
  */
-export const contentToHTML = (content: Content, { use }: { use?: CoreEditorOptions['use'] } = {}): string => contentToHTMLWith(content, load(use).available)
+export const contentToHTML = (content: Content | string, { use }: { use?: CoreEditorOptions['use'] } = {}): string => contentToHTMLWith(content, load(use).available)
 
 /**
  * Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
  * page with a strict CSP: `messageBox.replaceChildren(contentToDOM(saved, { use }))`. Put `editor-content` on that box
- * for the editor's look. Same elements as `contentToHTML`, same `use`. Throws on invalid JSON. Browser only.
+ * for the editor's look. Same elements as `contentToHTML`, same `use`. Throws on invalid JSON; an HTML string is
+ * cleaned like `setContent(html)`. Browser only.
  */
-export const contentToDOM = (content: Content, { use }: { use?: CoreEditorOptions['use'] } = {}): DocumentFragment => contentToDOMWith(content, load(use).available)
+export const contentToDOM = (content: Content | string, { use }: { use?: CoreEditorOptions['use'] } = {}): DocumentFragment => contentToDOMWith(content, load(use).available)
+
+/**
+ * HTML → saved JSON without an editor, cleaned like `setContent(html)`. Pass your editor's `use` and `features`:
+ * only what they support is kept, so the JSON loads in that editor. Browser only.
+ */
+export function htmlToContent(html: string, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Content {
+  const { available, values } = load(use, features)
+  return htmlToContentWith(html, values, available)
+}
+
+/** Saved JSON that doesn't load any more → what can be kept, for an editor with this `use` and `features`, plus what was dropped. */
+export function repairContent(content: Content, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Repaired {
+  const { available, values } = load(use, features)
+  return repairContentWith(content, values, available)
+}

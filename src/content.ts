@@ -1,4 +1,4 @@
-import { DOMParser as SchemaParser, DOMSerializer, Node, type Schema } from 'prosemirror-model'
+import { DOMParser as SchemaParser, DOMSerializer, Fragment, Node, type Schema } from 'prosemirror-model'
 
 export const CONTENT_VERSION = 1
 
@@ -71,3 +71,68 @@ export function docToDOM(doc: Node): HTMLElement {
 /** Document → its HTML elements in a fragment (serializer DOM: no HTML string, no innerHTML; styles set through CSSOM). */
 export const docToFragment = (doc: Node): DocumentFragment =>
   DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document }) as DocumentFragment
+
+/**
+ * Saved JSON that no longer loads (a feature turned off since, a bad link, a broken value) → what can be kept.
+ * Each part that loads with `known` (every loaded feature) is drawn as HTML as it is; a part that doesn't is unwrapped
+ * (its text kept; a text's marks kept one by one when valid). Then `schema` (the editor's) parses that HTML like
+ * `setContent(html)`: what it doesn't know is dropped, its text kept, values checked. All in an inert document.
+ * `dropped`: node and mark names found less often after (nodes by count, marks by the length of text they cover).
+ */
+export function repairDoc(content: Content, schema: Schema, known: Schema): { doc: Node; dropped: string[] } {
+  if (content?.version !== CONTENT_VERSION) throw new RangeError(`Unsupported content version: ${content?.version}`)
+  const page = document.implementation.createHTMLDocument('')
+  const serializer = DOMSerializer.fromSchema(known)
+  const fromJSON = (json: DocJSON) => {
+    const node = known.nodeFromJSON(json)
+    node.check()
+    return node
+  }
+  const draw = (json: unknown): globalThis.Node[] => {
+    if (!json || typeof json !== 'object') return []
+    const j = json as DocJSON
+    try {
+      return [serializer.serializeFragment(Fragment.from(fromJSON(j)), { document: page })]
+    } catch {
+      if (typeof j.text === 'string') {
+        const marks = (Array.isArray(j.marks) ? j.marks : []).filter((mark) => {
+          try {
+            return !!fromJSON({ type: 'text', text: 'x', marks: [mark] })
+          } catch {
+            return false
+          }
+        })
+        return marks.length ? draw({ ...j, marks }) : [page.createTextNode(j.text)]
+      }
+      const inside = Array.isArray(j.content) ? j.content.flatMap(draw) : []
+      try {
+        // A known node with a broken child: keep the node (e.g. a paragraph's alignment), its children drawn one by one
+        const node = known.nodes[j.type].create(j.attrs as never) // unknown type: throws, so a plain box (its values: checked by the parse)
+        const { dom, contentDOM } = DOMSerializer.renderSpec(page, node.type.spec.toDOM!(node))
+        if (!contentDOM) throw new Error('leaf')
+        contentDOM.append(...inside)
+        return [dom]
+      } catch {
+        const box = page.createElement('div')
+        box.append(...inside)
+        return [box]
+      }
+    }
+  }
+  const holder = page.createElement('div')
+  holder.append(...(Array.isArray(content.doc?.content) ? content.doc.content.flatMap(draw) : []))
+  const doc = SchemaParser.fromSchema(schema).parse(readStyles(holder))
+  doc.check()
+  const tally = (json: unknown, counts: Record<string, number>) => {
+    if (!json || typeof json !== 'object') return counts
+    const j = json as DocJSON
+    if (typeof j.text === 'string') {
+      for (const mark of Array.isArray(j.marks) ? j.marks : []) counts[mark?.type] = (counts[mark?.type] ?? 0) + j.text.length
+    } else if (j.type !== 'doc') counts[j.type] = (counts[j.type] ?? 0) + 1
+    if (Array.isArray(j.content)) j.content.forEach((child) => tally(child, counts))
+    return counts
+  }
+  const before = tally(content.doc, {})
+  const after = tally(doc.toJSON(), {})
+  return { doc, dropped: Object.keys(before).filter((name) => (after[name] ?? 0) < before[name]) }
+}

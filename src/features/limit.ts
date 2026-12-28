@@ -91,6 +91,7 @@ export function limitPlugin(limit: Limit): Plugin {
     view(view) {
       if (limit.counter === false) return {}
       const part = footerPart(view, 'editor-limit')
+      part.el.dataset.counts = UNITS.filter((u) => limit[u] !== undefined).join(' ') // word count leaves these out
       const count = part.el.appendChild(view.dom.ownerDocument.createElement('span'))
       const live = part.el.appendChild(view.dom.ownerDocument.createElement('span'))
       live.className = 'editor-sr-only'

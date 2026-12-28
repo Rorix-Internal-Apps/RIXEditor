@@ -1,6 +1,6 @@
 # RIXEditor
 
-**A fast, modern rich text (WYSIWYG) editor for any web app: Angular, React, Vue, Svelte or plain JavaScript.** Free for commercial use (MIT).
+**A fast, modern rich text (WYSIWYG) editor for any web app, with or without a framework.** Free for commercial use (MIT).
 
 `@rorix/rixeditor` is built on [ProseMirror](https://prosemirror.net), with a ready-made toolbar, 58 features you switch on when you need them, and clean JSON to save. Written in TypeScript; no framework needed.
 
@@ -16,7 +16,7 @@
 
 - **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
 - **Everything included, free:** tables, mentions, paste from Word and Google Docs, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
-- **Fast to load:** from 84 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
+- **Fast to load:** from 86 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
 - **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
 - **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
 - **Safe by default:** pasted and loaded HTML is cleaned; scripts and unsafe links never get in.
@@ -68,7 +68,9 @@ editor.getText()             // plain text, e.g. for search
 | `destroy()` | Removes the editor (a waiting auto-save runs first) |
 
 Show saved content on a page without an editor: `contentToHTML(saved)`, or `contentToDOM(saved)` for elements
-without an HTML string (works under a strict Content Security Policy, like the editor itself).
+without an HTML string (works under a strict Content Security Policy, like the editor itself). Both also take old
+HTML (cleaned); `htmlToContent(html, { features })` turns it into JSON for good. A saved post that no longer opens
+(e.g. a feature you turned off) can be opened with `repairContent(saved, { features })`: it keeps what loads and tells you what was dropped.
 
 ## Features
 
@@ -103,9 +105,9 @@ What your app downloads (minified, gzip, ProseMirror included):
 
 | Setup | Size |
 |---|---|
-| `/core` basics (with toolbar) | ~84 kB |
-| `/core` + `standard` | ~113 kB |
-| Everything (58 features) | ~155 kB |
+| `/core` basics (with toolbar) | ~86 kB |
+| `/core` + `standard` | ~114 kB |
+| Everything (58 features) | ~157 kB |
 
 About 70 kB of each is ProseMirror, the engine underneath: if your app already uses ProseMirror, that part is shared.
 
@@ -123,37 +125,25 @@ The editor takes the size of its element, so you size it with normal CSS. Colour
 
 Dark mode: `createEditor(el, { theme: 'dark' })` (or `'light'` / `'auto'`). Without it, the editor follows your page. More in the guide: [theme](./docs/GUIDE.md#theme-light-dark-and-your-own-colours), [size](./docs/GUIDE.md#size).
 
-## Use it in Angular, React or Vue
+## Use it in any app
 
-Create the editor once the element exists and destroy it when the component goes away. Angular example:
+The editor is plain JavaScript: you give it an element, so it fits any framework, or none. Two steps:
 
-```ts
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core'
-import { createEditor, type Editor } from '@rorix/rixeditor'
-
-@Component({ selector: 'app-notes', template: '<div #box></div>' })
-export class NotesComponent implements AfterViewInit, OnDestroy {
-  @ViewChild('box') box!: ElementRef<HTMLElement>
-  private editor?: Editor
-
-  ngAfterViewInit() {
-    this.editor = createEditor(this.box.nativeElement, { features: { link: true } })
-  }
-  ngOnDestroy() {
-    this.editor?.destroy()
-  }
-}
+```js
+const editor = createEditor(element) // 1. once the element is on the page
+editor.destroy()                     // 2. when the element is removed (page or view closed)
 ```
 
-Add `@rorix/rixeditor/style.css` to your app's global styles. React (`useEffect`) and Vue (`onMounted`) work the same way.
+Add `@rorix/rixeditor/style.css` to your app's styles, before your own CSS. More (keeping it out of reactive state,
+"unsaved changes" warnings, a faster first page): [Use it in your app](./docs/GUIDE.md#use-it-in-your-app).
 
 ## FAQ
 
 **Is it free for commercial use?**
 Yes. It's MIT licensed: free in personal and commercial projects, open or closed source. No licence key, no paid tier, no usage limits.
 
-**Does it work with Angular, React and Vue?**
-Yes, and with plain JavaScript. It's framework-free: you give it an element, so it fits any framework. See [Use it in Angular, React or Vue](#use-it-in-angular-react-or-vue).
+**Does it work with my framework?**
+Yes. It's framework-free: you give it an element, so it fits any framework, or none. See [Use it in any app](#use-it-in-any-app).
 
 **Why JSON and not HTML for saving?**
 JSON is exact and checked when loaded, so saved content always opens the same way. HTML is supported for loading and showing.
@@ -171,7 +161,7 @@ Your server reads the page (browsers can't read other sites) and the editor draw
 Yes: give the editor your server's address and it sends the text there; your server calls your AI and keys stay on the server. The package contains no AI code. See the [AI guide](./docs/AI.md).
 
 **Can I use it without a build tool (no Vite, webpack…)?**
-Yes: load `dist/browser/index.js` (or `core.js` + `features.js`) with `<script type="module">`. ProseMirror is inside and there are no bare imports, so it also runs under a strict Content Security Policy (`script-src 'self'; style-src 'self'`; a few features such as colours and image sizes need inline styles). See [the guide](./docs/GUIDE.md#without-a-build-tool).
+Yes: load `dist/browser/index.js` (or `core.js` + `features.js`) with `<script type="module">`. ProseMirror is inside and there are no bare imports, so it also runs under a strict Content Security Policy (`script-src 'self'; style-src 'self'`), every feature included. See [the guide](./docs/GUIDE.md#without-a-build-tool).
 
 **Can it read and write Markdown?**
 Yes: `features: { markdown: true }`, then `editor.getMarkdown()` and `editor.setContent(text, { format: 'markdown' })`. What it writes loads back the same. See [Markdown](./docs/GUIDE.md#markdown).
@@ -179,8 +169,11 @@ Yes: `features: { markdown: true }`, then `editor.getMarkdown()` and `editor.set
 **Can Enter send the message (chat)?**
 Yes: `features: { submit: { onSubmit: send } }`. Shift+Enter is a new line; mention and slash lists, code blocks and IME typing keep their Enter. See [Enter sends](./docs/GUIDE.md#enter-sends-chat).
 
-**Does it work with server-side rendering (Angular SSR, Next.js, Nuxt)?**
-Yes, create the editor in the browser only (after the component is mounted). Server code can store and send the JSON.
+**Does it work with server-side rendering?**
+Yes: importing the package on the server is safe; create the editor in the browser only (once its element is on the page). Server code can store and send the JSON.
+
+**Can I build a chat box with my own Send button?**
+Yes: `frame: false` lets the editor sit inside your own box, next to your own buttons; `toolbar: { position: 'bottom' }` puts formatting under the text; your own buttons (Send, emoji, attach) can go in the toolbar too, with `end: true` for Send at the right end. See [Chat box layouts](./docs/GUIDE.md#chat-box-layouts) and the demo.
 
 **Can I change the toolbar?**
 Yes: `toolbar: ['bold', 'italic', '|', 'link']` in your order, `toolbar: false` for none. See [configuration](./docs/GUIDE.md#configuration).

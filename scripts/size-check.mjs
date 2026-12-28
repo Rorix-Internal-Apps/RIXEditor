@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const LIMIT = 15 * 1024 // basics-only /core, gzip
+const LIMIT = 16 * 1024 // basics-only /core, gzip (15 → 16 kB on 2026-12-28: custom toolbar buttons, owner agreed)
 const dist = resolve('dist').replace(/\\/g, '/')
 // A text only that feature's code has.
 // Code (class names, labels) and top-level data (emoji, characters, colours): data leaks when features share one file.

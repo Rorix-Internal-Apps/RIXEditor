@@ -3,6 +3,7 @@
 Everything in detail. New here? Start with the [README](../README.md).
 
 - [Install and methods](#install-and-methods)
+- [Use it in your app](#use-it-in-your-app)
 - [Two ways to import: everything, or only what you use](#two-ways-to-import-everything-or-only-what-you-use)
 - [Without a build tool](#without-a-build-tool)
 - [Strict security (Content Security Policy)](#strict-security-content-security-policy)
@@ -17,6 +18,7 @@ Everything in detail. New here? Start with the [README](../README.md).
 - [Character and word limit](#character-and-word-limit)
 - [Paste as plain text](#paste-as-plain-text)
 - [Enter sends (chat)](#enter-sends-chat)
+- [Chat box layouts](#chat-box-layouts)
 - [Markdown](#markdown)
 - [Accessibility (keyboard and screen readers)](#accessibility-keyboard-and-screen-readers)
 - [HTML without an editor](#html-without-an-editor)
@@ -56,6 +58,44 @@ editor.markClean()             // after you saved: isDirty() is false until the 
 stop()                         // stop listening
 editor.destroy()               // a waiting auto-save (wait) is made first
 ```
+
+## Use it in your app
+
+The editor is plain JavaScript and works the same with any framework, or none. These rules fit every app:
+
+```js
+import { createEditor } from '@rorix/rixeditor'
+
+let editor = null                       // a plain variable, not reactive state
+
+function open(element, saved) {         // when the element is on the page
+  editor = createEditor(element, { content: saved })
+}
+
+function close() {                      // when the element is removed
+  editor?.destroy()
+  editor = null
+}
+
+// Leaving the page or view: ask first when there are unsaved changes
+const mayLeave = () => !editor?.isDirty() || confirm('Leave without saving?')
+```
+
+- **Create once the element is on the page, destroy when it goes.** `destroy()` removes everything the editor added.
+  Creating it again on the same element (some apps mount views twice in development) is fine after a `destroy()`.
+- **The element belongs to the editor.** Give it an empty element and don't let your app render anything inside it.
+- **Keep the editor object in a plain variable,** not in your app's reactive state or store: it changes on every key
+  and doesn't need to be watched. Put what you show (word count, "unsaved" badge) in your state from `onChange`.
+- **Saving:** `onChange(save, { wait: 1000 })` saves once typing pauses; `isDirty()` / `markClean()` drive "unsaved
+  changes" warnings.
+- **Styles:** add `@rorix/rixeditor/style.css` to your app's styles, before your own CSS (your classes then win).
+- **Faster first page:** load the editor only on the pages that use it (a lazy-loaded route or a dynamic
+  `import('@rorix/rixeditor')`). In one test app this cut the first page from 824 kB to 83 kB.
+- **Server-side rendering:** importing the package on the server is safe (it touches no `document` until you call
+  it). Create the editor in the browser only.
+- **Vite with lazy-loaded pages:** if the first load shows "504 (Outdated Optimize Dep)", list the package for Vite's
+  pre-bundling: `optimizeDeps: { include: ['@rorix/rixeditor', '@rorix/rixeditor/features'] }` in `vite.config`
+  (add `/core` if you use it).
 
 ## Two ways to import: everything, or only what you use
 
@@ -122,10 +162,10 @@ createEditor(el, {
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 14.8 kB, with a table about 18.9 kB,
-  with `essentials` about 21.5 kB, with `standard` about 32 kB, with `all` about 75 kB, the full import about 74 kB. `npm run build` checks that `/core` stays under 15 kB.
-  What an app really downloads (minified, gzip, ProseMirror included): about 84 kB for the basics, 113 kB with
-  `standard`, 155 kB with everything (`npm run sizes:demo` measures these for the demo site).
+- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 15.7 kB, with a table about 19.7 kB,
+  with `essentials` about 22 kB, with `standard` about 32.5 kB, with `all` about 75 kB, the full import about 75 kB. `npm run build` checks that `/core` stays under 16 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 86 kB for the basics, 114 kB with
+  `standard`, 157 kB with everything (`npm run sizes:demo` measures these for the demo site).
 
 ## Without a build tool
 
@@ -232,6 +272,7 @@ For exact control, every colour, the fonts and the text area's padding are CSS v
 | `--re-border`, `--re-border-soft`, `--re-border-strong` | editor frame; menu edges and dividers; table, quote and line borders |
 | `--re-input-border` | text boxes and switches |
 | `--re-accent`, `--re-accent-text`, `--re-accent-soft`, `--re-accent-border` | focus rings and handles; selected item text; selected / "on" background; its edge |
+| `--re-focus-border`, `--re-focus-ring` | the text box while it has focus: its border, and the glow around it (`--re-focus-ring: none` = no glow; the border still shows focus) |
 | `--re-primary`, `--re-primary-hover`, `--re-on-primary` | main buttons (Insert, Save) and their text |
 | `--re-link` | links |
 | `--re-danger`, `--re-danger-bg`, `--re-danger-border` | errors, Remove buttons, failed uploads |
@@ -334,6 +375,28 @@ Names: `heading`, `styles`, `fontFamily`, `fontSize`, `bold`, `italic`, `underli
 A button you leave out is hidden, but its feature still works by shortcut. Naming a button whose
 feature is off (or an unknown name) throws, so typos show up right away.
 
+**Your own buttons:** put an object in the list. It works like our buttons: tooltip, keyboard (one Tab stop, arrow
+keys), greyed out in read-only, into ⋮ when it doesn't fit.
+```js
+toolbar: [
+  'bold', 'italic', '|',
+  { name: 'save', title: 'Save (Ctrl+S)', icon: '💾', run: (editor) => save(editor.getContent()) },
+  { name: 'send', title: 'Send', icon: sendIcon, end: true, enabled: (editor) => !editor.isEmpty(), run: send },
+]
+```
+
+| Key | What it does |
+|---|---|
+| `name` | Unique (letters, digits, `-`, `_`), not one of our names. Also the button's `data-command`. |
+| `title` | Tooltip and the name screen readers say. |
+| `icon` | An element (copied, e.g. an `<svg>`) or a short text (`'➤'`, `'Send'`; shown as text, never read as HTML). Without it the title shows. |
+| `run(editor)` | Runs on click, with this editor. |
+| `enabled(editor)` | Optional: the button is greyed out while it returns false. Checked after every change. |
+| `end: true` | Optional: at the right end of the toolbar, never moved into ⋮ (e.g. Send). |
+
+Every toolbar and menu bar control has a `data-command` attribute with its name (`[data-command="bold"]`), for your
+tests and CSS.
+
 ## Mentions
 
 Type `@` to pick a person, tag or anything else from your app. It becomes a chip. The simplest setup is just a list:
@@ -371,7 +434,15 @@ createEditor(el, {
 
 - Saved as `{ type: 'mention', attrs: { trigger, id, label } }` only; HTML `<span data-mention data-trigger="@" data-id="u1">@Ada</span>`.
 - Colour: `getColor(mention)` (hex) or the trigger's `color`, else blue. Editor only: `getHTML()` has no colour; on your own pages style `[data-mention]` / `[data-trigger="#"]`.
-- Send notifications from saved JSON: `import { mentionsOf } from '@rorix/rixeditor/features'`, then `mentionsOf(json)` gives `[{ trigger, id, label }]`, each once.
+- Send notifications from saved JSON: `import { mentionsOf } from '@rorix/rixeditor'` (or `/features`), then `mentionsOf(json)` gives `[{ trigger, id, label }]`, each once.
+- **Clicks on a page without an editor** (`contentToDOM` / `contentToHTML` output): `onClick` works in the editor
+  only, so listen on your own box. Use `data-id` (the id you gave); never trust the text, users can change it:
+  ```js
+  postBox.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-mention]')
+    if (chip) openProfile(chip.dataset.id, chip.dataset.trigger) // e.g. '@' → a person, '#' → a channel
+  })
+  ```
 - **Trust `id`, never `label`:** pasted HTML can show any name with any id. Look the person up by `id` before notifying.
 - `mentions: true` only shows saved mentions (no suggestions), e.g. on a read-only page. With `/core`: `use: [mentions]`.
 
@@ -395,6 +466,10 @@ createEditor(el, {
 ```
 Only PNG, JPEG, GIF and WebP files are sent. Without `upload`, images are added by address only.
 
+**Without a server** (a demo, a prototype) `upload` may return a `data:` address (the file read with `FileReader`):
+it works, but the picture is then stored inside the saved JSON, about 1.37× the file's size, and quickly fills
+browser storage or database rows. Use a real upload in a live app.
+
 ## File attachments
 Attach PDFs, Word files, zips… with the paperclip button, paste or drag and drop. Same upload function as images:
 ```js
@@ -413,7 +488,7 @@ createEditor(el, {
 - Hovering its icon or name (mouse), a click, a tap or selecting it shows its details: name, type and size, **Download** and **Open**. In read-only a click opens it in a new tab (Enter too, chips can be reached with Tab), or `onClick(file)` runs instead.
 - Files that aren't in `accept` or are over `maxSize` are never sent: a message shows in the text instead (× closes it).
 - Pictures still go to `image` when it has an `upload`; otherwise they become file chips too.
-- Saved as `{ type: 'file', attrs: { url, name, size, type } }` (size in bytes); HTML `<a href="…" data-file data-name data-size data-type>name</a>`. Addresses: `https:`, `http:` or a same-site path (`/files/a.pdf`).
+- Saved as `{ type: 'file', attrs: { url, name, size, type } }` (size in bytes); HTML `<a href="…" data-file data-name data-size data-type>name</a>`. Addresses: `https:`, `http:` or a same-site path (`/files/a.pdf`). `blob:` and `data:` addresses are refused (they only live in one browser tab), so file attachments need a server, also in demos: an upload that returns one shows "the upload gave back an address that is not allowed".
 - **Download button:** browsers download right away only for files on your own site. For files on another site (a CDN, cloud storage) they open the file instead, unless your server sends `Content-Disposition: attachment`.
 - `file: true` only shows saved files (no button), e.g. on a read-only page. With `/core`: `use: [file]`.
 
@@ -513,6 +588,125 @@ function send() {
 - With `/core`: `use: [submit]` (from `/features`). `submit: true` (e.g. from `use: [all]`) does nothing.
 - Your own emoji picker or quick replies: `editor.insertText('😀')` types at the cursor, then `editor.focus()`.
 
+## Chat box layouts
+
+A message box usually has the app's own buttons around the text: attach, emoji, Send. Two options make the editor
+fit in one box with them:
+
+- `frame: false`: the editor draws no border, corners, background or focus ring of its own. Your box draws them
+  (show focus with `:focus-within`, so keyboard users still see where they are).
+- `toolbar: { position: 'bottom' }`: the formatting toolbar sits under the text (also after it in Tab order); its
+  menus open upward.
+
+Everything else is already there: `submit` (Enter sends), `isEmpty()` (Send on / off), `insertText()` (emoji),
+`onFiles()` (pasted and dropped files), `setContent('')` (clear after sending).
+
+### 1. Buttons under the text
+
+```
+┌──────────────────────────────────────────┐
+│ Write a message…                         │
+│ 📎  😀                           [ Send ] │
+└──────────────────────────────────────────┘
+```
+```html
+<div class="composer">
+  <div id="message" aria-label="Message"></div>
+  <div class="composer-actions">
+    <button type="button" id="attach" aria-label="Attach a file">📎</button>
+    <button type="button" id="emoji" aria-label="Emoji">😀</button>
+    <button type="button" id="send">Send</button>
+  </div>
+</div>
+```
+```css
+.composer { border: 1px solid #c8ccd2; border-radius: 16px; padding: 6px 8px; }
+.composer:focus-within { border-color: #2563eb; box-shadow: 0 0 0 2px #2563eb33; }
+.composer #message { min-height: 0; max-height: 12rem; } /* grows with the text, then scrolls */
+.composer-actions { display: flex; gap: 4px; }
+.composer-actions #send { margin-left: auto; }
+```
+```js
+import { createEditor } from '@rorix/rixeditor'
+
+const sendButton = document.getElementById('send')
+const editor = createEditor(document.getElementById('message'), {
+  frame: false,
+  toolbar: false,
+  features: { submit: { onSubmit: send }, placeholder: 'Write a message…' },
+})
+const refresh = () => (sendButton.disabled = editor.isEmpty())
+editor.onChange(refresh)
+refresh()
+
+function send() {
+  if (editor.isEmpty()) return
+  postMessage(editor.getContent())                 // your app: send it
+  editor.setContent('')                            // clear (setContent doesn't call onChange…)
+  refresh()                                        // …so update the button here
+  editor.focus()
+}
+sendButton.addEventListener('click', send)
+document.getElementById('emoji').addEventListener('click', () => (editor.insertText('😀'), editor.focus()))
+editor.onFiles((files) => addAttachments(files))   // pasted / dropped files: your tray
+```
+
+### 2. Buttons beside the text (one row)
+
+```
+┌────────────────────────────────────────────┐
+│ 😀 │ Write a message…               │ ➤  │
+└────────────────────────────────────────────┘
+```
+Same code; only the HTML and CSS change: the text takes the room between the buttons.
+```html
+<div class="composer composer-row">
+  <button type="button" id="emoji" aria-label="Emoji">😀</button>
+  <div id="message" aria-label="Message"></div>
+  <button type="button" id="send" aria-label="Send">➤</button>
+</div>
+```
+```css
+.composer-row { display: flex; align-items: flex-end; gap: 4px; }
+.composer-row #message { flex: 1; min-width: 0; }
+```
+
+### 3. Formatting and Send in one row
+
+```
+┌──────────────────────────────────────────┐
+│ Write a message…                         │
+│ B  I  🔗 │ •≡ │ 😀                    ➤  │
+└──────────────────────────────────────────┘
+```
+Your buttons go into the toolbar under the text ([your own buttons](#configuration)); no button HTML of your own:
+```html
+<div class="composer"><div id="message" aria-label="Message"></div></div>
+```
+```js
+const editor = createEditor(document.getElementById('message'), {
+  frame: false,
+  toolbar: {
+    position: 'bottom',
+    items: [
+      'bold', 'italic', 'link', '|', 'bulletList', '|',
+      { name: 'smiley', title: 'Emoji', icon: '😀', run: (editor) => editor.insertText('😀') },
+      { name: 'send', title: 'Send (Enter)', icon: '➤', end: true, enabled: (editor) => !editor.isEmpty(), run: send },
+    ],
+  },
+  features: { link: true, submit: { onSubmit: send }, placeholder: 'Write a message…' },
+})
+
+function send() {
+  if (editor.isEmpty()) return
+  postMessage(editor.getContent())
+  editor.setContent('') // Send turns grey by itself: `enabled` is checked after every change
+  editor.focus()
+}
+```
+Send stays at the right end; formatting buttons that don't fit go into the ⋮ menu, as usual. With `/core`, add
+`use: [submit, placeholder, link]`.
+
 ## Markdown
 
 For apps that store or send Markdown (chat messages, comments, notes). Opt-in: `features: { markdown: true }` (with `/core`: `use: [markdown]`).
@@ -571,8 +765,46 @@ messageBox.classList.add('editor-content')
 messageBox.replaceChildren(contentToDOM(savedJson))  // a DocumentFragment; throws on invalid JSON
 ```
 
+**Saved HTML:** both also take an HTML string, cleaned like `setContent(html)` (scripts, events and unsafe links
+removed): `contentToDOM(oldHtmlPost)`. To move old HTML posts to JSON for good, use `htmlToContent`, with the
+same `features` as your editor (with `/core`: `use` and `features`), so the JSON loads in that editor; what the
+editor doesn't support is dropped, its text kept:
+```js
+import { htmlToContent } from '@rorix/rixeditor'
+const saved = htmlToContent(oldHtml, { features: myEditorFeatures }) // { version: 1, doc }
+```
+
+**Heading sizes:** `style.css` gives h1–h6 their size and weight inside `.editor-content`, so your app's global
+`h2 { … }` rules don't change the editor's headings. Your own classes still win (a Styles option like `.subtitle`,
+or `.editor-content h2 { … }` to restyle every heading): load `style.css` first, then your own CSS.
+
+**HTML on your server** (search engines, emails): `contentToHTML` needs a browser. Until a server version exists,
+save the HTML next to the JSON when the user saves, and use that HTML on the server:
+```js
+save({ json: editor.getContent(), html: editor.getHTML() }) // JSON to edit again, HTML to show
+```
+
+### Posts that don't open any more (repairContent)
+
+Saved JSON can stop loading in your editor, for example after you turn a feature off (`table: false`, and old posts
+have tables) or when a saved value is broken (a bad link). `setContent` then throws, so nothing unsafe or half-loaded
+is shown. To still open the post, repair it: what loads is kept as it is, unknown parts are removed with their text
+kept, and the rest is cleaned like `setContent(html)`. `dropped` lists what was lost, so you can tell the user or log it.
+```js
+import { repairContent } from '@rorix/rixeditor'      // /core: repairContent(saved, { use, features })
+try {
+  editor.setContent(saved)
+} catch {
+  const { content, dropped } = repairContent(saved, { features: myEditorFeatures }) // e.g. dropped: ['table', 'link']
+  editor.setContent(content)
+  showNotice(`Some parts of this post could not be opened: ${dropped.join(', ')}`)
+}
+```
+It throws only on content that isn't ours at all (a wrong `version`). Content that already loads comes back
+unchanged with `dropped: []`. Browser only. Save the repaired content only when the user saves.
+
 > **Saved format:** `{ version: 1, doc }`. `setContent` throws on JSON with an unknown version or
-> content that doesn't fit the editor. HTML never throws; unsupported parts are dropped.
+> content that doesn't fit the editor (`repairContent` above opens it anyway). HTML never throws; unsupported parts are dropped.
 
 > **Required CSS:** import `@rorix/rixeditor/style.css`. It contains ProseMirror's base CSS (without
 > it, spaces and line breaks are not kept correctly) plus the toolbar styles. ProseMirror prints a
@@ -619,7 +851,7 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Placeholder (opt-in): grey hint text while the editor is empty; never saved | |
 | Markdown in / out (opt-in `markdown: true`): `getMarkdown()` and `setContent(text, { format: 'markdown' })`. See [Markdown](#markdown) | |
 | Enter sends (opt-in `submit: { onSubmit }`): Enter calls your function, e.g. to send a chat message. See [Enter sends](#enter-sends-chat) | Enter (or Ctrl/Cmd+Enter with `key: 'Mod-Enter'`) · Shift+Enter: new line |
-| Word count (opt-in): footer under the text with words and characters (emoji and accents count as one character) | |
+| Word count (opt-in): footer under the text with words and characters (emoji and accents count as one character). With a `limit` counter, a figure the counter already shows is left out (`12 / 500 words · 64 characters`) | |
 | Find and replace (opt-in): a panel under the toolbar. Matches are highlighted as you type ("2 of 7"); **Match case**, **Whole words**; **Replace** (the current match, then the next) and **Replace all** (one Undo). Read-only: find only | Ctrl/Cmd+F: open · Enter / Shift+Enter: next / previous · Enter in Replace: replace · Escape: close |
 | Format painter (opt-in): click it where the text has the look you want, then select other text: it gets the same text styles (bold, colour, size…; not links, not alignment). Turns off after one use | Select with Shift+arrows: releasing Shift applies it · Escape: cancel |
 | Source view (opt-in): the **Source** button shows the HTML in a plain text box (one block per line). Edit it; switching back cleans it like `setContent(html)` (scripts, unknown tags, unsafe links removed) and is one Undo step. While it's shown, other editing buttons are off; the document follows your typing, so saves stay current | |

@@ -157,6 +157,93 @@ test.describe('keyboard (desktop)', () => {
   })
 })
 
+test('heading sizes: an app\'s bare h1–h6 rules don\'t change them; its own classes (Styles) do', async ({ page }) => {
+  await open(page, {
+    content: '<h1>One</h1><h2>Two</h2><h3>Three</h3><p>Text</p><h2 class="subtitle">Sub</h2>',
+    features: { styles: [{ label: 'Subtitle', className: 'subtitle' }] },
+  })
+  // The app's CSS, loaded after ours: global heading rules, and the class of one of its Styles options
+  await page.addStyleTag({ content: 'h1, h2, h3 { font-size: 12px; font-weight: 400 } .subtitle { font-size: 40px; font-weight: 300 }' })
+  const look = (selector: string) => page.locator(`.ProseMirror ${selector}`).evaluate((el) => [parseFloat(getComputedStyle(el).fontSize), getComputedStyle(el).fontWeight])
+  const [[h1], [h2, weight], [h3], [p]] = [await look('h1'), await look('h2:not(.subtitle)'), await look('h3'), await look('p')]
+  expect(h1).toBeGreaterThan(h2 as number)
+  expect(h2).toBeGreaterThan(h3 as number)
+  expect(h3).toBeGreaterThan(p as number)
+  expect(weight).toBe('700')
+  expect(await look('h2.subtitle')).toEqual([40, '300']) // the app's class wins, no special selector needed
+})
+
+test('chat box: no frame, toolbar under the text, its menus open upward', async ({ page }) => {
+  await open(page, { frame: false, toolbar: { position: 'bottom', items: ['heading', 'bold', 'italic'] }, content: '<p>Hello</p>' }) // short: Heading stays out of ⋮ on phones
+  const text = page.locator('.ProseMirror')
+  const look = await text.evaluate((el) => {
+    const css = getComputedStyle(el)
+    return { border: css.borderTopColor, background: css.backgroundColor }
+  })
+  expect(look).toEqual({ border: 'rgba(0, 0, 0, 0)', background: 'rgba(0, 0, 0, 0)' }) // the app's box frames it
+  const toolbar = await page.locator('.editor-toolbar').boundingBox()
+  const textBox = await text.boundingBox()
+  expect(toolbar!.y).toBeGreaterThanOrEqual(textBox!.y + textBox!.height - 1) // under the text
+  await text.click()
+  expect(await text.evaluate((el) => getComputedStyle(el).boxShadow)).toBe('none') // no focus ring of its own
+  await page.getByRole('button', { name: /^Heading/ }).click()
+  const menu = await page.locator('.editor-toolbar [role="menu"]').first().boundingBox()
+  expect(menu!.y + menu!.height).toBeLessThanOrEqual(toolbar!.y + 1) // opens upward, above the toolbar
+})
+
+test('phones: on a narrow bar the menus go into ⋮ first, Bold and Italic stay in view', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    document.getElementById('editor')!.style.width = '340px'
+    window.make({ features: { fontFamily: true, fontSize: true, underline: true, link: true, alignment: true } })
+  })
+  for (const name of ['bold', 'italic']) {
+    const b = page.locator(`.editor-toolbar [data-command="${name}"]`)
+    await expect(b).toBeVisible()
+    expect(await b.evaluate((el) => !!el.closest('.editor-more-panel'))).toBe(false)
+  }
+  for (const name of ['heading', 'fontFamily', 'fontSize']) expect(await page.locator(`[data-command="${name}"]`).evaluate((el) => !!el.closest('.editor-more-panel'))).toBe(true)
+  const bar = (await page.locator('.editor-toolbar').boundingBox())!
+  const more = (await page.locator('.editor-more-toggle').boundingBox())!
+  expect(more.x + more.width).toBeLessThanOrEqual(bar.x + bar.width) // everything left fits on the row
+})
+
+test('focus glow: on by default; --re-focus-ring: none drops it, the border still shows focus', async ({ page }) => {
+  const text = await open(page, { content: '<p>Hi</p>' })
+  await text.click()
+  expect(await text.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none')
+  await page.evaluate(() => document.getElementById('editor')!.style.setProperty('--re-focus-ring', 'none'))
+  const look = await text.evaluate((el) => ({ shadow: getComputedStyle(el).boxShadow, border: getComputedStyle(el).borderTopColor }))
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  const idle = await text.evaluate((el) => getComputedStyle(el).borderTopColor)
+  expect(look.shadow).toBe('none')
+  expect(look.border).not.toBe(idle) // focus is still visible
+})
+
+test("custom buttons: the app's Send stays at the right end (never in ⋮), the keyboard reaches it, it runs", async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    document.getElementById('editor')!.style.width = '260px' // narrow: some buttons go into ⋮
+    ;(window as any).sent = []
+    const send = { name: 'send', title: 'Send', icon: '➤', end: true, enabled: (e: any) => !e.isEmpty(), run: (e: any) => ((window as any).sent.push(e.getText()), e.setContent('')) }
+    window.make({ content: '<p>Hi</p>', toolbar: ['heading', 'bold', 'italic', 'bulletList', 'numberedList', 'undo', 'redo', send] })
+  })
+  const send = page.locator('.editor-toolbar [data-command="send"]')
+  await expect(page.locator('.editor-more-toggle')).toBeVisible()
+  const bar = (await page.locator('.editor-toolbar').boundingBox())!
+  const box = (await send.boundingBox())!
+  expect(box.x + box.width).toBeGreaterThan(bar.x + bar.width - 12) // at the right end, shown
+  expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width)
+  expect(await send.evaluate((el) => !!el.closest('.editor-more-panel'))).toBe(false)
+  await page.locator('.ProseMirror').click()
+  await page.keyboard.press('Alt+F10')
+  await page.keyboard.press('End')
+  await expect(send).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => (window as any).sent)).toEqual(['Hi'])
+  await expect(send).toBeDisabled() // empty now
+})
+
 test('undo and redo buttons', async ({ page }) => {
   const text = await open(page, { content: '<p></p>', toolbar: ['undo', 'redo'] }) // only these: on a phone the rest goes into ⋮
   await text.click()
@@ -423,6 +510,7 @@ test('big document: 100 pages load under 2 s, typing under 50 ms a key (limit + 
   keys.sort((a, b) => a - b)
   expect(keys.length).toBeGreaterThan(20)
   expect(keys[Math.floor(keys.length / 2)]).toBeLessThan(50) // the typical key
-  await expect(page.locator('.editor-word-count')).toContainText('words')
+  await expect(page.locator('.editor-limit')).toContainText('words') // the counter shows the words…
+  await expect(page.locator('.editor-word-count')).toContainText('characters') // …so the word count shows only characters
 })
 })

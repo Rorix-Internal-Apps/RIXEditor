@@ -29,6 +29,13 @@ describe('markdown (opt-in)', () => {
     expect(() => editor.getMarkdown()).toThrow(/features: \{ markdown: true \}/)
     expect(() => editor.setContent('# Hi', { format: 'markdown' })).toThrow(/markdown feature/)
     expect(() => setup().setContent('x', { format: 'rtf' as 'html' })).toThrow(/format must be/)
+    expect(() => setup().setContent('x', { format: '' as 'html' })).toThrow(`got ""`)
+    // no format (left out, undefined, null options) = HTML: Markdown signs stay plain text
+    for (const options of [undefined, {}, { format: undefined }, null as never]) {
+      const plain = setup()
+      plain.setContent('# Hi', options)
+      expect(plain.getHTML()).toBe('<p># Hi</p>')
+    }
     expect(() => setup().setContent({ version: 1, doc: { type: 'doc' } } as never, { format: 'markdown' })).toThrow(TypeError)
   })
 

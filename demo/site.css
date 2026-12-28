@@ -29,7 +29,10 @@ button, input { color: inherit; }
 /* top */
 .nav { display: flex; align-items: center; gap: 22px; padding: 16px 0; }
 .nav a { text-decoration: none; color: var(--muted); white-space: nowrap; }
-.nav-links { display: flex; gap: 22px; }
+/* wide: the links in the bar (popover="" is ignored by this display); phones: in a menu opened by ☰ */
+.nav-links { display: flex; gap: 22px; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none; }
+.nav-menu { display: none; padding: 8px; line-height: 0; }
+.nav-menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .nav a:hover { color: var(--text); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--text) !important; }
 .logo { width: 30px; height: 30px; }
@@ -101,6 +104,9 @@ button, input { color: inherit; }
 
 /* left: a fixed head (import, theme, search) over a list that scrolls, its edges fading instead of cutting chips */
 .picker { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.picker-tabs { padding: 0 12px; flex: none; }
+.pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pane[hidden] { display: none; }
 .picker-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
 .picker .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .groups {
@@ -129,7 +135,9 @@ button, input { color: inherit; }
 
 /* right: tabs, code, size */
 .output { display: flex; flex-direction: column; gap: 12px; padding: 10px 20px 18px; min-height: 0; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; } /* swipe if ever too long; no bar */
+.tabs::-webkit-scrollbar { display: none; }
+.tab-short { display: none; }
 .tabs button { border: 0; background: none; padding: 10px 12px; font: inherit; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
 .tabs button[aria-selected='true'] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
 .code-box { position: relative; flex: 1; min-height: 0; }
@@ -157,7 +165,11 @@ footer { text-align: center; padding: 30px 0 0; font-size: 13px; }
 /* phones: one row (logo, theme, Get started); "Build" goes to the same place as Get started, so it hides */
 @media (max-width: 640px) {
   .nav { gap: 12px; padding: 12px 0; }
-  .nav-links { display: none; }
+  .nav-menu { display: inline-flex; }
+  .nav-links:not(:popover-open) { display: none; }
+  .nav-links:popover-open { position: fixed; inset: 60px 16px auto auto; margin: 0; flex-direction: column; gap: 2px; min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: 0 12px 32px var(--shadow); }
+  .nav-links:popover-open a { padding: 10px 12px; border-radius: 8px; color: var(--text); }
+  .nav-links:popover-open a:hover { background: var(--track); }
   .nav .btn.primary { padding: 7px 12px; font-size: 14px; }
 }
 @media (max-width: 480px) {
@@ -168,4 +180,45 @@ footer { text-align: center; padding: 30px 0 0; font-size: 13px; }
   .nav { column-gap: 8px; }
   .brand { font-size: 15px; gap: 8px; }
   .logo { width: 26px; height: 26px; }
+}
+
+/* Chat box section: the guide's layouts, live (chat.js) */
+.chat { margin-top: 48px; }
+.chat h2 { margin: 0 0 4px; font-size: 26px; }
+.chat > p { margin: 0 0 16px; }
+/* one panel like the builder: tabs, the live box on the left, its code on the right (same height) */
+.chat-tabs { padding: 0 12px; }
+.chat-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; } /* the box, then its code under it */
+.chat-live-box { display: flex; flex-direction: column; gap: 10px; }
+.chat-live-box[hidden] { display: none; }
+/* tabs (HTML / CSS / JavaScript) and the code in one box; Copy sits at the right of the tab row */
+.chat-code-box { position: relative; height: auto; background: var(--code-bg); border: 1px solid var(--code-line); border-radius: 12px; }
+.chat-code-tabs { padding: 0 8px; border-color: var(--code-line); }
+.chat-code-tabs button { padding: 10px 12px; font-size: 13px; }
+.chat-code-box .code { height: auto; max-height: 320px; border: 0; border-radius: 0 0 12px 12px; font-size: 12.5px; }
+.chat-code-box .copy { top: 6px; }
+.chat-code-box .copy { z-index: 1; } /* above the code box, which comes after it */
+.chat-log:empty { display: none; } /* shows once something is posted */
+.chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 160px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.chat-log li { align-self: flex-end; max-width: 85%; padding: 6px 12px; border-radius: 14px 14px 4px 14px; background: var(--accent-soft); }
+.chat-log li:first-child { margin-top: auto; } /* new messages at the bottom, like a chat */
+.chat-log .editor-content > :last-child { margin-bottom: 0; }
+.chat-log .chat-file { font-size: 13px; }
+.composer { border: 1px solid var(--line); border-radius: 16px; padding: 4px 6px; background: var(--raised); }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.composer .chat-message { min-height: 0; max-height: 9rem; }
+.composer-actions { display: flex; gap: 4px; }
+.composer-row { display: flex; align-items: flex-end; gap: 4px; }
+.composer-row .chat-message { flex: 1; min-width: 0; }
+.composer button { border: 0; border-radius: 10px; padding: 6px 10px; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.composer button:hover { background: var(--track); }
+.composer button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.composer .chat-send { margin-left: auto; background: var(--accent); color: #fff; font-weight: 600; }
+.composer .chat-send:hover { background: var(--accent); filter: brightness(1.1); }
+.composer .chat-send:disabled { opacity: 0.45; cursor: default; filter: none; }
+
+
+@media (max-width: 640px) {
+  .tab-long { display: none; } /* phones: short tab names (Under, Beside, In toolbar) */
+  .tab-short { display: inline; }
 }

@@ -31,7 +31,7 @@ function menuItems(controls: Record<string, ToolbarControl>): Item[] {
   const items: Item[] = []
   const button = (name: string, label: string) => {
     const control = controls[name]
-    if (control?.type === 'button') items.push({ name, label, icon: control.icon, run: control.run })
+    if (control?.type === 'button') items.push({ name, label, icon: control.icon as string, run: control.run }) // named features: our SVGs
   }
   const heading = controls.heading
   if (heading?.type === 'dropdown') {

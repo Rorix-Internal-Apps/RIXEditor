@@ -4,7 +4,8 @@ import type { Command, EditorState, Plugin } from 'prosemirror-state'
 /** An icon button, e.g. Bold. */
 export interface ToolbarButton {
   type: 'button'
-  icon: string
+  /** Our own SVG (an HTML string, constants only), or an app's node (a custom button: copied, never parsed). */
+  icon: string | Node
   /** Tooltip and aria-label, e.g. 'Bold (Ctrl/Cmd+B)'. */
   title: string
   /** A short word shown next to the icon, e.g. 'AI' (set as text). Without it the button is icon-only. */
@@ -16,6 +17,8 @@ export interface ToolbarButton {
   readOnly?: boolean
   /** Stays usable while the text is hidden by another view (e.g. source view): the Source and Fullscreen buttons. */
   whileTextHidden?: boolean
+  /** Drawn at the right end of the toolbar and never moved into the ⋮ menu (an app's Send button). */
+  end?: boolean
 }
 
 export interface DropdownOption {
