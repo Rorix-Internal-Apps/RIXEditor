@@ -1,5 +1,6 @@
 import { Plugin, type Command } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
+import { findList } from '../core/helpers.js'
 import type { Feature, Shortcut } from './feature.js'
 
 export interface SubmitOptions {
@@ -28,6 +29,17 @@ const send = (onSubmit: SubmitOptions['onSubmit']): Command => (_state, dispatch
   return onSubmit() !== false
 }
 
+/**
+ * Shift+Enter in a list = what Enter does there without submit (Enter sends): the next item, or out of the list on an
+ * empty item, for every kind of list. It runs the editor's own Enter keys (this feature's Enter steps aside: Shift is
+ * down). Outside lists it does nothing, so Shift+Enter stays a line break.
+ */
+const nextItem: Command = (state, dispatch, view) => {
+  if (!findList(state) || !view) return false
+  if (!dispatch) return true
+  return view.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key: 'Enter' }))) ?? false
+}
+
 /** Submit: Enter (or Ctrl/Cmd+Enter) calls the app's `onSubmit`, e.g. to send a chat message. Opt-in. */
 export const submit: Feature<Settings> = {
   name: 'submit',
@@ -39,14 +51,14 @@ export const submit: Feature<Settings> = {
       throw new RangeError("submit must be true or { onSubmit, key? } with key 'Enter' (default) or 'Mod-Enter'")
     return { onSubmit: v.onSubmit, key: v.key ?? 'Enter' }
   },
-  keys: (_schema, settings) => (settings ? { [settings.key]: send(settings.onSubmit) } : {}),
+  keys: (_schema, settings): Record<string, Command> => (!settings ? {} : settings.key === 'Enter' ? { Enter: send(settings.onSubmit), 'Shift-Enter': nextItem } : { [settings.key]: send(settings.onSubmit) }),
   plugins: (_schema, settings) =>
     settings
       ? [
           new Plugin({
             // handleDOMEvents (not handleKeyDown): it also sees the keydowns ProseMirror leaves to the browser (iOS Enter)
             props: { handleDOMEvents: { keydown: (view, event) => (lastKey.set(view, { ime: event.isComposing || event.keyCode === 229, shift: event.shiftKey }), false) } },
-            shortcuts: [['Editing', 'Send', settings.key === 'Enter' ? 'Enter' : 'Ctrl/Cmd+Enter']] satisfies Shortcut[],
+            shortcuts: (settings.key === 'Enter' ? [['Editing', 'Send', 'Enter'], ['Blocks & lists', 'Next list item (Enter sends)', 'Shift+Enter']] : [['Editing', 'Send', 'Ctrl/Cmd+Enter']]) as Shortcut[],
           }),
         ]
       : [],

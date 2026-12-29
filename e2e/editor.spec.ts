@@ -411,6 +411,24 @@ test('Enter sends (submit): Enter calls onSubmit, Shift+Enter is a new line', as
   expect(await html(page)).toBe('<p>Again</p>')
 })
 
+test('Enter sends (submit): Shift+Enter in a list starts the next item, twice leaves the list', async ({ page }, info) => {
+  test.skip(info.project.name === 'android', 'no real Shift+Enter there (see the test above)')
+  const text = await open(page)
+  await page.evaluate(() => {
+    ;(window as any).sent = []
+    window.make({ content: '<ul><li><p></p></li></ul>', features: { submit: { onSubmit: () => void (window as any).sent.push(1) } } })
+  })
+  await text.click()
+  await page.keyboard.type('a')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('b')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('c')
+  expect(await html(page)).toBe('<ul><li><p>a</p></li><li><p>b</p></li></ul><p>c</p>')
+  expect(await page.evaluate(() => (window as any).sent)).toEqual([])
+})
+
 test('read-only: typing changes nothing', async ({ page }) => {
   const text = await open(page, { content: '<p>Fixed</p>' })
   await page.evaluate(() => window.api.setEditable(false))

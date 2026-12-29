@@ -3,15 +3,15 @@ import { EditorState, type Command, type Plugin } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, chainCommands } from 'prosemirror-commands'
-import type { Schema } from 'prosemirror-model'
+import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model'
 import { createSchema } from './core/schema.js'
 import { toolbar, toolbarControls } from './core/toolbar.js'
 import { plainTextPaste, textStats, trailingLine } from './core/helpers.js'
 import { fileDrop, type FilesListener } from './core/upload.js'
 import type { Limit } from './features/limit.js'
-import { allFeaturesOn, resolveFeatures, type Features, type ToolbarItem } from './config.js'
+import { allFeaturesOn, resolveFeatures, type Features, type Mention, type ToolbarItem } from './config.js'
 import type { ActiveFeature, Feature, TextFormat, ToolbarControl } from './features/feature.js'
-import { type Content, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
+import { type Content, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
 
 // The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (basics + `use`).
 // `available` = the feature code that entry loaded.
@@ -92,10 +92,11 @@ export interface Editor {
   /**
    * Replace the document with saved JSON or an HTML string. HTML is cleaned: anything the editor
    * doesn't support (scripts, links, images, styles, event attributes, turned-off features) is removed.
-   * `{ format: 'markdown' }`: the string is Markdown (needs the `markdown` feature), cleaned the same way.
+   * `{ format: 'markdown' }`: the string is Markdown (needs the `markdown` feature), cleaned the same way; add
+   * `mentions` (e.g. the `mentionsOf` kept with the message) to make its `@names` mentions again.
    * Throws on JSON that doesn't fit the schema or has an unknown version. Clears undo history.
    */
-  setContent(content: Content | string, options?: { format?: 'html' | 'markdown' }): void
+  setContent(content: Content | string, options?: LoadOptions): void
   /**
    * Called after every edit (typing, toolbar, undo/redo) with the new JSON (not when content is loaded). Returns a function
    * that removes the listener. `{ wait: 1000 }` = once the edits pause for that many milliseconds, with the latest
@@ -138,13 +139,63 @@ export interface Editor {
   destroy(): void
 }
 
-/** Saved JSON (or HTML, cleaned) → clean HTML with a schema of every loaded feature (so it reads anything those features saved). */
-export const contentToHTMLWith = (content: Content | string, available: Feature<any>[]): string =>
-  docToHTML(contentToDoc(content, createSchema(allFeaturesOn(available))))
+/** How `setContent` / `contentToDOM` read a string: its format and, for Markdown, the mentions to make again. */
+export interface LoadOptions {
+  /** 'html' (default; JSON is always read as JSON) or 'markdown' (needs the `markdown` feature). */
+  format?: 'html' | 'markdown'
+  /**
+   * Markdown only (needs `mentions`): each `@label` of these, as a whole word, becomes that mention again (longest
+   * first, not in code), e.g. the `mentionsOf(content)` the app kept next to a Markdown message.
+   */
+  mentions?: Mention[]
+}
 
-/** Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
-export const contentToDOMWith = (content: Content | string, available: Feature<any>[]): DocumentFragment =>
-  docToFragment(contentToDoc(content, createSchema(allFeaturesOn(available))))
+/** Saved JSON, HTML or a text format → a checked document of `schema` (`active` = its features: formats, load options). */
+export function readContent(content: Content | string, options: LoadOptions | null | undefined, schema: Schema, active: ActiveFeature[], page?: Document): ProseMirrorNode {
+  const { format = 'html', ...extra } = options ?? {}
+  const names = Object.keys(extra).filter((name) => (extra as Record<string, unknown>)[name] !== undefined)
+  if (format !== 'html' && format !== 'markdown') throw new Error(`format must be 'html' or 'markdown', got ${JSON.stringify(format)}`)
+  if (format === 'html') {
+    if (names.length) throw new Error(`${names[0]} works with format: 'markdown'`)
+    return contentToDoc(content, schema, page)
+  }
+  if (typeof content !== 'string') throw new TypeError(`${format} content must be a text`)
+  const needs = (name: string) => new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
+  const parts = <K extends 'formats' | 'loadOptions'>(key: K) =>
+    Object.assign({}, ...active.map(({ feature, settings }) => feature[key]?.(schema, settings))) as ReturnType<NonNullable<Feature[K]>>
+  const read = parts('formats')[format]
+  if (!read) throw needs(format)
+  let doc = read.parse(content, page ?? document)
+  const loaders = parts('loadOptions')
+  for (const name of names) {
+    if (!loaders[name]) throw needs(name)
+    doc = loaders[name](doc, (extra as Record<string, unknown>)[name])
+  }
+  doc.check() // text from outside: never skip the schema check
+  return doc
+}
+
+/** `contentToDOM` / `contentToHTML` options: how to read the content, and `features` (e.g. `{ heading: false }`: left out, as in the editor). */
+export interface ShowOptions extends LoadOptions {
+  features?: Features
+  /**
+   * Without a browser (on a server): a document from a server DOM library, e.g. `new JSDOM().window.document`, to
+   * read and build the HTML in. In a browser leave it out.
+   */
+  document?: Document
+}
+
+/** Saved JSON, HTML (cleaned) or Markdown → clean HTML with every loaded feature on (so it reads anything they saved), except those `features` turns off. */
+export function contentToHTMLWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
+  const active = allFeaturesOn(available, features)
+  return docToHTML(readContent(content, options, createSchema(active), active, page), page)
+}
+
+/** Saved JSON (HTML, Markdown) → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
+export function contentToDOMWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
+  const active = allFeaturesOn(available, features)
+  return docToFragment(readContent(content, options, createSchema(active), active, page), page)
+}
 
 /** HTML → saved JSON, cleaned like `setContent(html)`, with the schema of these features (the editor's: so it loads there). */
 export function htmlToContentWith(html: string, features: Features | undefined, available: Feature<any>[]): Content {
@@ -239,16 +290,8 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
     if (!formats[name]) throw new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
     return formats[name]
   }
-  const toDoc = (content: Content | string, format = 'html') => {
-    if (format === 'html') return contentToDoc(content, editorSchema)
-    if (format !== 'markdown') throw new Error(`format must be 'html' or 'markdown', got ${JSON.stringify(format)}`)
-    if (typeof content !== 'string') throw new TypeError(`${format} content must be a text`)
-    const doc = textFormat(format).parse(content)
-    doc.check() // text from outside: never skip the schema check
-    return doc
-  }
-  const createState = (content?: Content | string, format?: string) =>
-    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : toDoc(content, format), plugins })
+  const createState = (content?: Content | string, options?: LoadOptions | null) =>
+    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : readContent(content, options, editorSchema, active), plugins })
   const listeners = new Set<(content: Content) => void>()
   const restarts = new Set<() => void>() // onChange({ wait }) listeners: restart their wait on every edit (no JSON needed)
   const waiting = new Set<() => void>() // onChange({ wait }) calls not made yet: made now (before loading, on destroy)
@@ -317,7 +360,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
     // Replaces the document and clears undo history. Does not call onChange listeners (a waiting one first gets the old content).
     getMarkdown: () => textFormat('markdown').serialize(view.state.doc),
     setContent(content, options) {
-      const state = createState(content, options?.format) // first (null options = none): bad content throws before anything changes
+      const state = createState(content, options) // first (null options = none): bad content throws before anything changes
       callWaiting()
       view.updateState(state)
       clean = view.state.doc

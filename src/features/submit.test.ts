@@ -38,6 +38,23 @@ describe('submit (opt-in)', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('Shift+Enter in a list starts a new item (on an empty item: leaves the list), in every kind of list; not with Mod-Enter', () => {
+    const list = setup('<ul><li><p>a</p></li></ul>') // the cursor is at the start
+    enter(list.el, { shiftKey: true })
+    expect(list.editor.getHTML()).toBe('<ul><li><p></p></li><li><p>a</p></li></ul>')
+    const last = setup('<ul><li><p></p></li></ul>')
+    enter(last.el, { shiftKey: true })
+    expect(last.editor.getHTML()).toBe('<p></p>')
+    expect([list.sent, last.sent]).toEqual([[], []])
+    const tasks = setup('<ul data-checklist=""><li data-checked="true"><p>a</p></li></ul>', { checklist: true })
+    enter(tasks.el, { shiftKey: true })
+    expect(tasks.editor.getContent().doc.content![0].content).toHaveLength(2)
+    const el = document.createElement('div')
+    const mod = createEditor(el, { content: '<ul><li><p>a</p></li></ul>', features: { submit: { onSubmit: () => {}, key: 'Mod-Enter' } } })
+    enter(el, { shiftKey: true })
+    expect(mod.getHTML()).toBe('<ul><li><p><br>a</p></li></ul>') // a line break, as without submit
+  })
+
   it('onSubmit returning false lets Enter make a new paragraph', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { content: '<p>hi</p>', features: { submit: { onSubmit: () => false } } })

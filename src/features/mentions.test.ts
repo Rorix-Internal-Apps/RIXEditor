@@ -107,6 +107,34 @@ describe('mentions (opt-in)', () => {
     expect(shown(code)).toBeNull()
   })
 
+  it('label names the list for screen readers (default "Suggestions"), per trigger; checked', async () => {
+    const view = setup('<p></p>', { triggers: [{ trigger: '@', search: people, label: 'People to mention' }, { trigger: '#', items: [{ id: 'c', label: 'general' }] }] })
+    type(view, '@')
+    await wait()
+    expect(list(view).getAttribute('aria-label')).toBe('People to mention')
+    type(view, ' #')
+    await wait()
+    expect(list(view).getAttribute('aria-label')).toBe('Suggestions')
+    expect(() => resolveFeatures({ mentions: { items: [], label: '' } }, allFeatures)).toThrow(RangeError)
+  })
+
+  it('typing on keeps the people shown who still fit (no "Loading…" flash); Loading only when nobody shown fits', async () => {
+    const view = setup()
+    type(view, '@A')
+    await wait()
+    expect(shown(view)).toEqual(['Ada Lovelace', 'Alan Turing', 'Grace Hopper'])
+    type(view, 'd') // the new search hasn't answered yet
+    expect(shown(view)).toEqual(['Ada Lovelace'])
+    press(view, 'Enter') // picks a name that fits what's typed
+    expect(json(view)).toContain('"id":"u1"')
+    type(view, '@Gr')
+    await wait()
+    type(view, 'x')
+    expect(shown(view)).toEqual(['Loading…'])
+    await wait()
+    expect(shown(view)).toEqual(['No results'])
+  })
+
   it('typing filters with one search per pause (debounced); old answers are ignored', async () => {
     const answers: Array<(items: MentionItem[]) => void> = []
     const search = vi.fn(() => new Promise<MentionItem[]>((done) => answers.push(done)))
@@ -181,6 +209,32 @@ describe('mentions (opt-in)', () => {
     expect(shown(failing)).toEqual(["Couldn't load"])
     type(view, ' ')
     expect(shown(view)).toBeNull()
+  })
+
+  it('allowSpaces: the query goes on across single spaces; nobody found, two spaces or Escape close it', async () => {
+    const asked: string[] = []
+    const search = (q: string) => (asked.push(q), people(q))
+    const view = setup('<p>hi</p>', { triggers: [{ trigger: '@', search, allowSpaces: true }] })
+    type(view, ' @Ada L')
+    await wait()
+    expect(asked.at(-1)).toBe('Ada L')
+    expect(shown(view)).toEqual(['Ada Lovelace'])
+    press(view, 'Enter')
+    expect(json(view)).toContain('"id":"u1"')
+    type(view, '@Grace  ') // two spaces
+    await wait()
+    expect(shown(view)).toBeNull()
+    type(view, '@Alan x')
+    await wait()
+    expect(shown(view)).toBeNull() // nobody: closed
+    const count = asked.length
+    type(view, 'yz')
+    await wait()
+    expect([shown(view), asked.length]).toEqual([null, count]) // stays closed, no more searches
+    const plain = setup() // without allowSpaces a space still closes
+    type(plain, '@Ada ')
+    expect(shown(plain)).toBeNull()
+    expect(() => resolveFeatures({ mentions: { items: [], allowSpaces: 'yes' } } as Features, allFeatures)).toThrow(RangeError)
   })
 
   it('minChars waits for that many characters; maxItems cuts the list; several triggers each use their own search', async () => {

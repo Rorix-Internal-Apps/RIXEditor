@@ -92,7 +92,7 @@ const mayLeave = () => !editor?.isDirty() || confirm('Leave without saving?')
 - **Faster first page:** load the editor only on the pages that use it (a lazy-loaded route or a dynamic
   `import('@rorix/rixeditor')`). In one test app this cut the first page from 824 kB to 83 kB.
 - **Server-side rendering:** importing the package on the server is safe (it touches no `document` until you call
-  it). Create the editor in the browser only.
+  it). Create the editor in the browser only; `contentToHTML` also runs on the server (see [HTML on your server](#html-without-an-editor)).
 - **Vite with lazy-loaded pages:** if the first load shows "504 (Outdated Optimize Dep)", list the package for Vite's
   pre-bundling: `optimizeDeps: { include: ['@rorix/rixeditor', '@rorix/rixeditor/features'] }` in `vite.config`
   (add `/core` if you use it).
@@ -162,10 +162,10 @@ createEditor(el, {
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 15.7 kB, with a table about 19.7 kB,
-  with `essentials` about 22 kB, with `standard` about 32.5 kB, with `all` about 75 kB, the full import about 75 kB. `npm run build` checks that `/core` stays under 16 kB.
+- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 15.9 kB, with a table about 20 kB,
+  with `essentials` about 22 kB, with `standard` about 33 kB, with `all` about 77 kB, the full import about 76 kB. `npm run build` checks that `/core` stays under 16 kB.
   What an app really downloads (minified, gzip, ProseMirror included): about 86 kB for the basics, 114 kB with
-  `standard`, 157 kB with everything (`npm run sizes:demo` measures these for the demo site).
+  `standard`, 158 kB with everything (`npm run sizes:demo` measures these for the demo site).
 
 ## Without a build tool
 
@@ -405,7 +405,10 @@ Type `@` to pick a person, tag or anything else from your app. It becomes a chip
 createEditor(el, { features: { mentions: [{ id: 'u1', label: 'Ada Lovelace' }, { id: 'u2', label: 'Alan Turing' }] } })
 ```
 
-Add options only when you need them. One trigger: `{ items | search, trigger?, color?, getColor?, minChars?, maxItems?, onClick? }`:
+Add options only when you need them. One trigger: `{ items | search, trigger?, color?, getColor?, minChars?, maxItems?, label?, allowSpaces?, onClick? }`
+(`label` names the list for screen readers, e.g. `'People to mention'`; default "Suggestions". `allowSpaces: true`
+searches on across single spaces, so `@Oliver B` still finds Oliver Bennett, as in chat apps; the list then closes
+when nobody is found after a space, at two spaces in a row, or on Escape):
 
 ```js
 mentions: { search: (q) => api.searchPeople(q), onClick: (m) => openProfile(m.id) } // your API instead of a list
@@ -576,8 +579,9 @@ function send() {
 }
 ```
 
-- **Enter** calls `onSubmit` instead of starting a new paragraph; **Shift+Enter** is a new line (a line break, also in
-  a list item).
+- **Enter** calls `onSubmit` instead of starting a new paragraph; **Shift+Enter** is a new line (a line break).
+- **In a list, Shift+Enter starts the next item**, and on an empty item leaves the list (what Enter does there
+  without `submit`), so a message can hold a list. Not with `key: 'Mod-Enter'`: Enter does that then.
 - Enter still does its own job where it has one: picking from an open mention or slash list, a new line in a code
   block, confirming a word in an IME (Japanese, Chinese, Korean…).
 - `onSubmit` returning `false` = a normal Enter this time (e.g. while a message is still sending).
@@ -726,6 +730,16 @@ send(editor.getMarkdown())                             // '**Hi** _there_, see [
 - **What Markdown can't say is left out:** underline, colours, fonts, alignment, a space just inside bold or italic
   (`**bold **` is written `**bold** `). Tables, callouts and columns keep their text as paragraphs; videos and link cards
   are left out. A mention is written as its text (`@Ada Lovelace`): keep the ids with `mentionsOf(editor.getContent())`.
+- **Editing a sent message keeps its mentions:** give the ids you kept back when loading, and each `@name` of them
+  (a whole word, longest name first, not in code) is that mention again. The Markdown text doesn't change.
+
+```js
+send({ text: editor.getMarkdown(), mentions: mentionsOf(editor.getContent()) })
+editor.setContent(message.text, { format: 'markdown', mentions: message.mentions }) // later: edit it
+```
+
+- **Show a message without an editor:** `contentToDOM(message.text, { format: 'markdown', mentions })` gives the
+  same elements the editor shows, cleaned the same way (see [HTML without an editor](#html-without-an-editor)).
 - **Safe:** Markdown is read into elements (never parsed as HTML) and cleaned like `setContent(html)`: unsafe links and
   pictures are dropped (their text stays), HTML tags in Markdown stay as text.
 - JSON (`getContent()`) stays the exact format: save it when you can, and use Markdown where your app needs text.
@@ -754,7 +768,7 @@ const html = contentToHTML(savedJson) // same HTML as editor.getHTML(); throws o
 ```
 With `/core`, pass the same `use` as the editor that saved it, so its tables, images… are read:
 `contentToHTML(savedJson, { use: [table, image] })` (from `@rorix/rixeditor/core`).
-Browser only (it needs `document`). To make it look exactly like in the editor, put it inside an
+In the browser as is; on a server with `{ document }` (below). To make it look exactly like in the editor, put it inside an
 element with our class (from `style.css`): `<div class="editor-content">…html…</div>`.
 
 To show it on the page, `contentToDOM` gives the same elements without an HTML string, so no `innerHTML` is needed
@@ -764,6 +778,14 @@ import { contentToDOM } from '@rorix/rixeditor'      // /core: contentToDOM(save
 messageBox.classList.add('editor-content')
 messageBox.replaceChildren(contentToDOM(savedJson))  // a DocumentFragment; throws on invalid JSON
 ```
+
+**Markdown messages:** `contentToDOM(text, { format: 'markdown' })` (and `contentToHTML`) read Markdown, cleaned
+like `setContent(text, { format: 'markdown' })`; add `mentions` to show `@names` as mentions. With `/core`:
+`{ format: 'markdown', use: [markdown, mentions] }`.
+
+**Show only what the editor writes:** pass the editor's `features` too. A feature set to `false` is left out, its text
+kept: `contentToDOM(text, { format: 'markdown', use, features: { heading: false } })` shows `# Title` as text, never
+as a heading, as in the message box.
 
 **Saved HTML:** both also take an HTML string, cleaned like `setContent(html)` (scripts, events and unsafe links
 removed): `contentToDOM(oldHtmlPost)`. To move old HTML posts to JSON for good, use `htmlToContent`, with the
@@ -778,11 +800,20 @@ const saved = htmlToContent(oldHtml, { features: myEditorFeatures }) // { versio
 `h2 { … }` rules don't change the editor's headings. Your own classes still win (a Styles option like `.subtitle`,
 or `.editor-content h2 { … }` to restyle every heading): load `style.css` first, then your own CSS.
 
-**HTML on your server** (search engines, emails): `contentToHTML` needs a browser. Until a server version exists,
-save the HTML next to the JSON when the user saves, and use that HTML on the server:
+**HTML on your server** (search engines, emails, previews): give `contentToHTML` a document from a server DOM library
+(tested with jsdom; any with `document.implementation` works). Same HTML and the same cleaning as in the browser,
+JSON, HTML and Markdown alike; `use`, `features` and `mentions` work as above:
 ```js
-save({ json: editor.getContent(), html: editor.getHTML() }) // JSON to edit again, HTML to show
+import { JSDOM } from 'jsdom'                          // installed by your server, not by this package
+import { contentToHTML } from '@rorix/rixeditor'
+
+const page = new JSDOM('').window.document             // make it once, use it for every call
+const html = contentToHTML(post.json, { document: page })
+const text = contentToHTML(message.text, { document: page, format: 'markdown' })
 ```
+Without `document` on a server it throws "No browser here". The editor itself, `repairContent` and `htmlToContent`
+stay browser only. No DOM library on your server? Save the HTML next to the JSON when the user saves:
+`save({ json: editor.getContent(), html: editor.getHTML() })`.
 
 ### Posts that don't open any more (repairContent)
 
@@ -850,7 +881,7 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Undo / Redo | Ctrl/Cmd+Z / Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z |
 | Placeholder (opt-in): grey hint text while the editor is empty; never saved | |
 | Markdown in / out (opt-in `markdown: true`): `getMarkdown()` and `setContent(text, { format: 'markdown' })`. See [Markdown](#markdown) | |
-| Enter sends (opt-in `submit: { onSubmit }`): Enter calls your function, e.g. to send a chat message. See [Enter sends](#enter-sends-chat) | Enter (or Ctrl/Cmd+Enter with `key: 'Mod-Enter'`) · Shift+Enter: new line |
+| Enter sends (opt-in `submit: { onSubmit }`): Enter calls your function, e.g. to send a chat message. See [Enter sends](#enter-sends-chat) | Enter (or Ctrl/Cmd+Enter with `key: 'Mod-Enter'`) · Shift+Enter: new line (in a list: next item) |
 | Word count (opt-in): footer under the text with words and characters (emoji and accents count as one character). With a `limit` counter, a figure the counter already shows is left out (`12 / 500 words · 64 characters`) | |
 | Find and replace (opt-in): a panel under the toolbar. Matches are highlighted as you type ("2 of 7"); **Match case**, **Whole words**; **Replace** (the current match, then the next) and **Replace all** (one Undo). Read-only: find only | Ctrl/Cmd+F: open · Enter / Shift+Enter: next / previous · Enter in Replace: replace · Escape: close |
 | Format painter (opt-in): click it where the text has the look you want, then select other text: it gets the same text styles (bold, colour, size…; not links, not alignment). Turns off after one use | Select with Shift+arrows: releasing Shift applies it · Escape: cancel |

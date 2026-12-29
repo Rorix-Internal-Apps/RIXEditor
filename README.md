@@ -68,7 +68,8 @@ editor.getText()             // plain text, e.g. for search
 | `destroy()` | Removes the editor (a waiting auto-save runs first) |
 
 Show saved content on a page without an editor: `contentToHTML(saved)`, or `contentToDOM(saved)` for elements
-without an HTML string (works under a strict Content Security Policy, like the editor itself). Both also take old
+without an HTML string (works under a strict Content Security Policy, like the editor itself); on a server,
+`contentToHTML(saved, { document })` with a server DOM such as jsdom. Both also take old
 HTML (cleaned); `htmlToContent(html, { features })` turns it into JSON for good. A saved post that no longer opens
 (e.g. a feature you turned off) can be opened with `repairContent(saved, { features })`: it keeps what loads and tells you what was dropped.
 
@@ -107,7 +108,7 @@ What your app downloads (minified, gzip, ProseMirror included):
 |---|---|
 | `/core` basics (with toolbar) | ~86 kB |
 | `/core` + `standard` | ~114 kB |
-| Everything (58 features) | ~157 kB |
+| Everything (58 features) | ~158 kB |
 
 About 70 kB of each is ProseMirror, the engine underneath: if your app already uses ProseMirror, that part is shared.
 
@@ -164,10 +165,10 @@ Yes: give the editor your server's address and it sends the text there; your ser
 Yes: load `dist/browser/index.js` (or `core.js` + `features.js`) with `<script type="module">`. ProseMirror is inside and there are no bare imports, so it also runs under a strict Content Security Policy (`script-src 'self'; style-src 'self'`), every feature included. See [the guide](./docs/GUIDE.md#without-a-build-tool).
 
 **Can it read and write Markdown?**
-Yes: `features: { markdown: true }`, then `editor.getMarkdown()` and `editor.setContent(text, { format: 'markdown' })`. What it writes loads back the same. See [Markdown](./docs/GUIDE.md#markdown).
+Yes: `features: { markdown: true }`, then `editor.getMarkdown()` and `editor.setContent(text, { format: 'markdown' })`. What it writes loads back the same; mentions come back with `{ mentions }`, and `contentToDOM(text, { format: 'markdown' })` shows a message without an editor. See [Markdown](./docs/GUIDE.md#markdown).
 
 **Can Enter send the message (chat)?**
-Yes: `features: { submit: { onSubmit: send } }`. Shift+Enter is a new line; mention and slash lists, code blocks and IME typing keep their Enter. See [Enter sends](./docs/GUIDE.md#enter-sends-chat).
+Yes: `features: { submit: { onSubmit: send } }`. Shift+Enter is a new line (in a list: the next item); mention and slash lists, code blocks and IME typing keep their Enter. See [Enter sends](./docs/GUIDE.md#enter-sends-chat).
 
 **Does it work with server-side rendering?**
 Yes: importing the package on the server is safe; create the editor in the browser only (once its element is on the page). Server code can store and send the JSON.

@@ -339,5 +339,5 @@ export function resolveFeatures(features: Features = {}, available: Feature<any>
 }
 
 /** Every loaded feature on, e.g. to read any saved content. */
-export const allFeaturesOn = (available: Feature<any>[]): ActiveFeature[] =>
-  resolveFeatures(Object.fromEntries(available.map((f) => [f.name, true])), available)
+export const allFeaturesOn = (available: Feature<any>[], features?: Features): ActiveFeature[] =>
+  resolveFeatures({ ...Object.fromEntries(available.map((f) => [f.name, true])), ...features }, available)

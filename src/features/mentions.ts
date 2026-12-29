@@ -1,5 +1,5 @@
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
-import type { Node, NodeSpec } from 'prosemirror-model'
+import { Fragment, type Node, type NodeSpec, type NodeType } from 'prosemirror-model'
 import type { EditorView, NodeView } from 'prosemirror-view'
 import { Bubble } from '../core/bubble.js'
 import type { Content } from '../content.js'
@@ -46,6 +46,13 @@ export interface MentionOptions {
   minChars?: number
   /** Most suggestions shown. Default 8. */
   maxItems?: number
+  /** The list's name for screen readers, e.g. 'People to mention'. Default 'Suggestions'. */
+  label?: string
+  /**
+   * Search on across single spaces ('@Oliver B' finds Oliver Bennett), as chat apps do. Default false. The list
+   * then closes when the search finds nobody (after a space), at two spaces in a row, on Escape, or when the cursor leaves.
+   */
+  allowSpaces?: boolean
 }
 
 /** A trigger in the full form: `{ trigger: '$', items }` or `{ trigger: '%', search }`. */
@@ -60,7 +67,7 @@ type OnClick = (mention: Mention) => void
 /**
  * The mentions config, simplest first:
  * - a list: `[{ id, label }, …]` (trigger '@', filtered for you);
- * - one trigger with options: `{ items | search, trigger?: '@', color?, getColor?, minChars?, maxItems?, onClick? }`;
+ * - one trigger with options: `{ items | search, trigger?: '@', color?, getColor?, minChars?, maxItems?, label?, onClick? }`;
  * - several triggers: `{ triggers: [{ trigger: '$', items }, { trigger: '%', search }], onClick? }`.
  */
 export type MentionsConfig =
@@ -69,7 +76,7 @@ export type MentionsConfig =
   | { triggers: MentionTrigger[]; onClick?: OnClick }
 
 interface Settings {
-  triggers: { trigger: string; search: (query: string) => Promise<MentionItem[]> | MentionItem[]; color?: string; getColor?: MentionOptions['getColor']; minChars: number; maxItems: number }[]
+  triggers: { trigger: string; search: (query: string) => Promise<MentionItem[]> | MentionItem[]; color?: string; getColor?: MentionOptions['getColor']; minChars: number; maxItems: number; label: string; allowSpaces: boolean }[]
   onClick?: OnClick
 }
 type TriggerSettings = Settings['triggers'][number]
@@ -94,7 +101,7 @@ function settings(value: unknown): Settings {
   if (!config || typeof config !== 'object') throw bad('not a mentions config')
   const onClick = config.onClick
   if (onClick !== undefined && typeof onClick !== 'function') throw bad('onClick must be a function')
-  const OPTIONS = ['items', 'search', 'trigger', 'color', 'getColor', 'minChars', 'maxItems']
+  const OPTIONS = ['items', 'search', 'trigger', 'color', 'getColor', 'minChars', 'maxItems', 'label', 'allowSpaces']
   let list: unknown[]
   if ('triggers' in config) {
     if (Object.keys(config).some((k) => k !== 'triggers' && k !== 'onClick')) throw bad('with triggers, only onClick goes next to it (the rest goes in each trigger)')
@@ -120,6 +127,8 @@ function settings(value: unknown): Settings {
     }
     if (t.color !== undefined && !isHex(t.color)) throw bad('color must be a hex colour like #7048e8')
     if (t.getColor !== undefined && typeof t.getColor !== 'function') throw bad('getColor must be a function')
+    if (t.label !== undefined && !isText(t.label)) throw bad('label must be a text, e.g. "People to mention"')
+    if (t.allowSpaces !== undefined && typeof t.allowSpaces !== 'boolean') throw bad('allowSpaces must be true or false')
     const count = (v: unknown, min: number, fallback: number) => {
       if (v === undefined) return fallback
       if (!Number.isInteger(v) || (v as number) < min || (v as number) > 50) throw bad(`minChars / maxItems must be whole numbers (${min}–50)`)
@@ -133,6 +142,8 @@ function settings(value: unknown): Settings {
       getColor: t.getColor as MentionOptions['getColor'],
       minChars: count(t.minChars, 0, 0),
       maxItems: count(t.maxItems, 1, 8),
+      label: (t.label as string | undefined) ?? 'Suggestions',
+      allowSpaces: t.allowSpaces === true,
     }
   })
   return { triggers, onClick: onClick as OnClick | undefined }
@@ -148,6 +159,50 @@ function colorOf(triggers: TriggerSettings[], mention: Mention): string | null {
     // the app's getColor failed: use the default
   }
   return t?.color ?? null
+}
+
+/** A configured trigger; with no triggers (mentions: true), any one non-space character. */
+const knownTrigger = (s: Settings) => (trigger: unknown) =>
+  s.triggers.length ? s.triggers.some((t) => t.trigger === trigger) : typeof trigger === 'string' && [...trigger].length === 1 && !/\s/.test(trigger)
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u
+/**
+ * Loaded text → mentions again (`setContent(markdown, { format: 'markdown', mentions })`): each `@label` of a given
+ * mention, as a whole word, becomes that mention; the longest first, never inside code. Unknown triggers stay text.
+ */
+function restoreMentions(doc: Node, type: NodeType, value: unknown, known: (trigger: unknown) => boolean): Node {
+  if (!Array.isArray(value) || !value.every((m) => m && isText(m.trigger) && isText(m.id) && isText(m.label)))
+    throw new TypeError('mentions must be a list of { trigger, id, label }, e.g. from mentionsOf()')
+  const byText = new Map<string, Mention>()
+  for (const m of value as Mention[]) if (known(m.trigger) && !byText.has(m.trigger + m.label)) byText.set(m.trigger + m.label, m)
+  if (!byText.size) return doc
+  const texts = [...byText.keys()].sort((a, b) => b.length - a.length)
+  const find = new RegExp(texts.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu')
+  const inText = (node: Node): Node[] => {
+    if (!node.isText || node.marks.some((m) => m.type.spec.code)) return [node]
+    const text = node.text!
+    const out: Node[] = []
+    let last = 0
+    for (const match of text.matchAll(find)) {
+      const end = match.index! + match[0].length
+      if (WORD_CHAR.test(text[match.index! - 1] ?? '') || WORD_CHAR.test(text[end] ?? '')) continue // whole words only
+      if (match.index! > last) out.push(node.cut(last, match.index))
+      const { trigger, id, label } = byText.get(match[0])!
+      out.push(type.create({ trigger, id, label }, null, node.marks))
+      last = end
+    }
+    if (!out.length) return [node]
+    if (last < text.length) out.push(node.cut(last))
+    return out
+  }
+  const map = (node: Node): Node => {
+    if (node.isLeaf || node.type.spec.code) return node
+    const children: Node[] = []
+    node.forEach((child) => children.push(...(node.isTextblock ? inText(child) : [map(child)])))
+    const content = Fragment.from(children)
+    return node.type.validContent(content) ? node.copy(content) : node
+  }
+  return map(doc)
 }
 
 const mentionOf = (node: Node): Mention => ({ trigger: node.attrs.trigger, id: node.attrs.id, label: node.attrs.label })
@@ -191,8 +246,14 @@ function findTrigger(state: EditorState, triggers: TriggerSettings[]): Omit<Open
   // One character per position (inline nodes as one placeholder), so string offsets are document offsets.
   const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼')
   const match = /(^|\s)(\S)(\S*)$/.exec(text)
-  if (!match || !triggers.some((t) => t.trigger === match[2]) || match[3].includes('￼')) return null
-  return { from: $from.start() + match.index + match[1].length, trigger: match[2], query: match[3] }
+  if (match && triggers.some((t) => t.trigger === match[2]) && !match[3].includes('￼'))
+    return { from: $from.start() + match.index + match[1].length, trigger: match[2], query: match[3] }
+  // allowSpaces: the last such trigger at a word start, then single spaces only (two in a row end it), not too far back
+  const spaced = triggers.filter((t) => t.allowSpaces).map((t) => ({ t, at: text.lastIndexOf(t.trigger) })).sort((a, b) => b.at - a.at)[0]
+  if (!spaced || spaced.at < 0 || /\S/.test(text[spaced.at - 1] ?? ' ')) return null
+  const query = text.slice(spaced.at + spaced.t.trigger.length)
+  if (query.length > 60 || !/^\S(?:\S| (?! ))*$/.test(query) || query.includes('￼')) return null
+  return { from: $from.start() + spaced.at, trigger: spaced.t.trigger, query }
 }
 
 /** A chip in the editor: coloured, and focusable in read-only when there's an onClick. */
@@ -223,9 +284,7 @@ export const mentions: Feature<Settings> = {
   defaultOn: false,
   settings,
   nodes: (s) => {
-    // A configured trigger; with no triggers (mentions: true), any one non-space character.
-    const known = (trigger: unknown) =>
-      s.triggers.length ? s.triggers.some((t) => t.trigger === trigger) : typeof trigger === 'string' && [...trigger].length === 1 && !/\s/.test(trigger)
+    const known = knownTrigger(s)
     const check = (name: string, ok: (v: unknown) => boolean) => ({
       validate: (value: unknown) => {
         if (!ok(value)) throw new RangeError(`Invalid mention ${name}: ${String(value)}`)
@@ -255,6 +314,7 @@ export const mentions: Feature<Settings> = {
     }
     return { mention: spec }
   },
+  loadOptions: (schema, s) => ({ mentions: (doc, value) => restoreMentions(doc, schema.nodes.mention, value, knownTrigger(s)) }),
   plugins: (schema, s) => {
     const key = new PluginKey<State>('mentions')
     const id = `editor-mentions-${++lists}`
@@ -343,6 +403,7 @@ export const mentions: Feature<Settings> = {
           bubble.dom.id = id
           let status: 'loading' | 'done' | 'error' = 'done'
           let asked = '' // trigger + query of the last search
+          let listAt: number | null = null // where the shown list's trigger is (typing on in it keeps what still fits)
           let ticket = 0 // answers to older searches are ignored
           let timer: ReturnType<typeof setTimeout> | undefined
           let editable: boolean | null = null
@@ -373,7 +434,7 @@ export const mentions: Feature<Settings> = {
               option.addEventListener('click', () => pick(view, item))
               list.append(option)
             })
-            bubble.show([list], open.from, open.from, 'Suggestions', 'listbox')
+            bubble.show([list], open.from, open.from, triggerOf(open).label, 'listbox')
             list.children[index]?.scrollIntoView?.({ block: 'nearest' })
           }
 
@@ -397,7 +458,9 @@ export const mentions: Feature<Settings> = {
               )
               .then(() => {
                 if (mine !== ticket) return
-                view.dispatch(view.state.tr.setMeta(key, { index: 0 })) // redraws, updates aria-activedescendant
+                // allowSpaces: nobody found after a space = not a mention; closed until a new trigger (no more searches)
+                const closing = status === 'done' && !items.length && trigger.allowSpaces && open.query.includes(' ')
+                view.dispatch(view.state.tr.setMeta(key, closing ? { close: true } : { index: 0 })) // redraws, updates aria-activedescendant
               })
           }
 
@@ -421,7 +484,11 @@ export const mentions: Feature<Settings> = {
               asked = now
               clearTimeout(timer)
               ticket++ // what's on the way is out of date
-              items = []
+              // Typing on in the same list: keep the people shown whose name still has what's typed (no "Loading…"
+              // flash, and Enter never picks someone who no longer fits) until the new answer comes
+              const query = open?.query.toLowerCase() ?? ''
+              items = open && now && open.from === listAt ? items.filter((item) => item.label.toLowerCase().includes(query)) : []
+              listAt = open && now ? open.from : null
               if (open && now) {
                 status = 'loading'
                 timer = setTimeout(() => search(open), DEBOUNCE)

@@ -12,7 +12,8 @@ const RULE = /^ *([-*_])( *\1){2,} *$/
 const STARTS = /^ *(#{1,6}\s|>|```|~~~|[-*+]\s|\d{1,9}[.)]\s)/
 const ESCAPED = /\\([!-/:-@[-`{-~])/g // any ASCII punctuation, as in CommonMark
 const TEXT = String.raw`((?:\\.|[^\\\]])*)` // a link's text or a picture's alt: up to an unescaped ]
-const ADDRESS = String.raw`\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)`
+// An address may hold brackets in pairs, one deep (Wikipedia's …/Pi_(constant)), as CommonMark allows
+const ADDRESS = String.raw`\(\s*<?((?:[^\s()<>]|\([^\s()<>]*\))+)>?(?:\s+"[^"]*")?\s*\)`
 const INLINE = new RegExp(
   String.raw`\\([!-/:-@[-` + '`' + String.raw`{-~])|!\[` + TEXT + String.raw`\]` + ADDRESS +
     String.raw`|` + '`([^`]+)`' + String.raw`|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\s](?:.*?[^*\s])?)\*|(?<!\w)_([^_\s](?:.*?[^_\s])?)_(?!\w)|\[` +

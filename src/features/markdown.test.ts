@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createEditor, type Features } from '../index.js'
-import { createEditor as createCore } from '../core-entry.js'
+import { createEditor, contentToDOM, contentToHTML, mentionsOf, type Features } from '../index.js'
+import { createEditor as createCore, contentToHTML as coreToHTML } from '../core-entry.js'
+import { mentions } from './mentions.js'
 import { markdown } from './markdown.js'
 
 /** A chat-like editor with every feature Markdown can write. */
@@ -116,6 +117,76 @@ describe('markdown (opt-in)', () => {
     editor.onChange(() => calls++)
     editor.setContent('**x**', { format: 'markdown' })
     expect(calls).toBe(0)
+  })
+
+  it('link addresses may hold brackets in pairs (Wikipedia); no stray bracket after the link', () => {
+    const editor = load('[Pi](https://en.wikipedia.org/wiki/Pi_(constant)) and [here](javascript:alert(1)).')
+    expect(editor.getHTML()).toMatch(/^<p><a href="https:\/\/en\.wikipedia\.org\/wiki\/Pi_\(constant\)"[^>]*>Pi<\/a> and here\.<\/p>$/)
+    expect(load('[a](https://x.org/a(b)c) (note)').getText()).toBe('a (note)')
+  })
+
+  it('setContent mentions: @names become those mentions again (longest first, whole words, not in code); Markdown unchanged', () => {
+    const md = 'Hi @Ada Lovelace and @Ada, not me@Ada or `@Ada`. **@Grace Hopper**'
+    const people = [
+      { trigger: '@', id: 'u9', label: 'Ada' },
+      { trigger: '@', id: 'u1', label: 'Ada Lovelace' },
+      { trigger: '@', id: 'u3', label: 'Grace Hopper' },
+      { trigger: '#', id: 'c1', label: 'general' }, // no such trigger in this editor: stays text
+    ]
+    const editor = setup()
+    editor.setContent(md + ' #general', { format: 'markdown', mentions: people })
+    expect(mentionsOf(editor.getContent()).map((m) => m.id)).toEqual(['u1', 'u9', 'u3'])
+    expect(editor.getMarkdown()).toBe(md + ' #general')
+    expect(editor.getHTML()).toContain('<strong><span data-mention=""')
+    expect(() => editor.setContent(md, { format: 'markdown', mentions: [{ id: 'x' }] as never })).toThrow(TypeError)
+    expect(() => editor.setContent('<p>x</p>', { mentions: people })).toThrow("mentions works with format: 'markdown'")
+    const off = createEditor(document.createElement('div'), { features: { markdown: true } })
+    expect(() => off.setContent(md, { format: 'markdown', mentions: people })).toThrow('needs the mentions feature')
+  })
+
+  it('contentToDOM / contentToHTML read Markdown without an editor, cleaned the same way (mentions too)', () => {
+    const box = document.createElement('div')
+    box.append(contentToDOM('**a** [x](javascript:alert(1)) @Ada', { format: 'markdown', mentions: [{ trigger: '@', id: 'u1', label: 'Ada' }] }))
+    expect(box.innerHTML).toMatch(/^<p><strong>a<\/strong> x <span data-mention="" data-trigger="@" data-id="u1">@Ada<\/span><\/p>$/)
+    expect(contentToHTML('# Hi', { format: 'markdown' })).toBe('<h1>Hi</h1>')
+    expect(contentToHTML('# Hi')).toBe('<p># Hi</p>') // HTML text, as before
+    expect(coreToHTML('**a**', { format: 'markdown', use: [markdown] })).toBe('<p><strong>a</strong></p>')
+    expect(coreToHTML('@Ada', { format: 'markdown', use: [markdown, mentions], mentions: [{ trigger: '@', id: 'u1', label: 'Ada' }] })).toContain('data-id="u1"')
+    expect(() => coreToHTML('**a**', { format: 'markdown' })).toThrow('needs the markdown feature')
+  })
+
+  it('contentToDOM / contentToHTML: features set to false are left out, as in the editor (their text kept)', () => {
+    expect(contentToHTML('# Title\n\n> q', { format: 'markdown', features: { heading: false } })).toBe('<p>Title</p><blockquote><p>q</p></blockquote>')
+    expect(coreToHTML('# Title', { format: 'markdown', use: [markdown], features: { heading: false } })).toBe('<p>Title</p>')
+    expect(coreToHTML('# Title', { format: 'markdown', use: [markdown] })).toBe('<h1>Title</h1>')
+    const box = document.createElement('div')
+    box.append(contentToDOM('<h2>T</h2><p><a href="https://x.org">x</a></p>', { features: { link: false } }))
+    expect(box.innerHTML).toBe('<h2>T</h2><p>x</p>')
+  })
+
+  it('on a server: contentToHTML / contentToDOM build in the document given (a page without a window: its own parser)', () => {
+    const page = document.implementation.createHTMLDocument('') // no window, as some server DOMs
+    const json = { version: 1, doc: { type: 'doc', content: [{ type: 'image', attrs: { src: 'https://x.org/a.png', alt: 'a', width: 50 } }] } }
+    const fragment = contentToDOM(json as never, { document: page })
+    expect(fragment.ownerDocument).toBe(page)
+    expect((fragment.firstChild as HTMLElement).ownerDocument).toBe(page) // the image too (built by hand)
+    expect(contentToHTML('<p onclick="x()">a<script>bad()</script> <a href="javascript:x">l</a></p>', { document: page })).toBe('<p>a l</p>')
+    expect(contentToHTML('**b** @Ada', { document: page, format: 'markdown', mentions: [{ trigger: '@', id: 'u1', label: 'Ada' }] })).toMatch(/^<p><strong>b<\/strong> <span data-mention="" data-trigger="@" data-id="u1">@Ada<\/span><\/p>$/)
+    expect(coreToHTML('# T', { document: page, format: 'markdown', use: [markdown], features: { heading: false } })).toBe('<p>T</p>')
+  })
+
+  it('a line break inside bold, italic, strike or code (Shift+Enter after them) round-trips with no stray backslash', () => {
+    const editor = setup()
+    for (const mark of ['code', 'bold', 'italic', 'strike']) {
+      const marks = [{ type: mark }]
+      editor.setContent({ version: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [
+        { type: 'text', text: 'abc', marks }, { type: 'hard_break', marks }, { type: 'text', text: 'next', marks }, { type: 'hard_break', marks }, { type: 'text', text: 'end' }] }] } })
+      const md = editor.getMarkdown()
+      expect(md).not.toContain('\\')
+      editor.setContent(md, { format: 'markdown' })
+      expect(editor.getText()).toBe('abc\nnext\nend')
+      expect(editor.getMarkdown()).toBe(md)
+    }
   })
 
   it('/core: use: [markdown]', () => {

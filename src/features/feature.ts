@@ -157,11 +157,17 @@ export interface Feature<S = true> {
    * `parse` gets text from outside: the editor checks the result (`doc.check()`).
    */
   formats?: (schema: Schema, settings: S) => Record<string, TextFormat>
+  /**
+   * Options for loading a text format, by option name (e.g. `mentions`: `setContent(text, { format, mentions })`,
+   * `contentToDOM`): each gets the parsed document and the app's value, and returns the document to load (checked after).
+   */
+  loadOptions?: (schema: Schema, settings: S) => Record<string, (doc: ProseMirrorNode, value: unknown) => ProseMirrorNode>
 }
 
 /** A text format besides JSON and HTML (see `Feature.formats`). */
 export interface TextFormat {
-  parse: (text: string) => ProseMirrorNode
+  /** `page`: the document to build elements in (the browser's, or a server DOM's). */
+  parse: (text: string, page: Document) => ProseMirrorNode
   serialize: (doc: ProseMirrorNode) => string
 }
 

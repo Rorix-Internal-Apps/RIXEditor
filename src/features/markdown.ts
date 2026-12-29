@@ -39,10 +39,10 @@ function inline(block: Node, breaks = '\n'): string {
   block.forEach((child) => children.push(child))
   const markdownMarks = (node: Node) =>
     node.marks.filter((m) => (['link', 'bold', 'italic', 'strike'].includes(m.type.name) || (m.type.name === 'code' && !node.text?.includes('`'))))
-  /** The last child (from `from`) the mark runs over without a break. */
+  /** The last child (from `from`) the mark runs over without a break (a line break ends every delimiter). */
   const runEnd = (mark: Mark, from: number) => {
     let end = from
-    while (end + 1 < children.length && children[end + 1].marks.some((m) => m.eq(mark))) end++
+    while (end + 1 < children.length && children[end + 1].type.name !== 'hard_break' && children[end + 1].marks.some((m) => m.eq(mark))) end++
     return end
   }
   const closeFrom = (index: number) => {
@@ -149,7 +149,7 @@ function block(node: Node): string | null {
 function markdownFormat(schema: Schema): TextFormat {
   const parser = SchemaParser.fromSchema(schema)
   return {
-    parse: (text) => parser.parse(markdownToDOM(text, document)),
+    parse: (text, page) => parser.parse(markdownToDOM(text, page)),
     serialize: (doc) => blocks(doc) ?? '',
   }
 }
