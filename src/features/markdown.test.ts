@@ -47,7 +47,7 @@ describe('markdown (opt-in)', () => {
     )
   })
 
-  // Markdown → editor → Markdown gives the same text back (ChatNest's check)
+  // Markdown → editor → Markdown gives the same text back (apps that store Markdown rely on it)
   const SAMPLES = {
     'text styles': 'Hello **bold**, _italic_, ~~strike~~ and `code`',
     'styles inside each other': '**bold _both_ bold** and _italic **both**_',

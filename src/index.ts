@@ -1,7 +1,7 @@
 import { allFeatures } from './features/index.js'
 import { allFeaturesOn, type Features } from './config.js'
 import { createSchema } from './core/schema.js'
-import { createEditorWith, htmlToContentWith, readContent, repairContentWith, type Editor, type EditorOptions, type LoadOptions, type Repaired, type ShowOptions } from './editor.js'
+import { createEditorWith, htmlToContentWith, readContent, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
 import { type Content, browserDocument, docToFragment, docToHTML } from './content.js'
 
 // @rorix/rixeditor: every feature included; `features` turns them on and off.

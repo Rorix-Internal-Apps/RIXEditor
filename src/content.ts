@@ -44,7 +44,7 @@ function htmlToDoc(html: string, schema: Schema, page?: Document): Node {
  * HTML → the `<body>` of an inert document: the browser's DOMParser, or with `page` (a server DOM) its window's
  * DOMParser, else a new document of its own (`createHTMLDocument`: no window, so nothing runs or loads).
  */
-export function parseHTML(html: string, page?: Document): HTMLElement {
+function parseHTML(html: string, page?: Document): HTMLElement {
   const Parser = page ? page.defaultView?.DOMParser : DOMParser
   if (Parser) return new Parser().parseFromString(html, 'text/html').body
   const inert = page!.implementation.createHTMLDocument('')
