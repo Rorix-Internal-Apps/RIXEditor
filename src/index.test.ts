@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createEditor, contentToHTML, type Content, type DocJSON, type ToolbarItem } from './index.js'
-import './testing.js' // jsdom gaps (layout, hit testing)
+import { createEditor, contentToDOM, contentToHTML, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
+import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout, hit testing)
 import { fitPopup } from './core/popup.js'
 import { readFileSync } from 'node:fs'
 
@@ -129,6 +129,74 @@ describe('saving and loading', () => {
     expect(contentToHTML(v(rich))).toBe(html)
     expect(() => contentToHTML({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
     expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
+  })
+
+  it('contentToDOM gives the same elements as a fragment (no HTML string), and throws like contentToHTML', () => {
+    const box = document.createElement('div')
+    box.append(contentToDOM(v(rich)))
+    expect(box.innerHTML).toBe(html)
+    const styled = v({ type: 'doc', content: [{ type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: 'c', marks: [{ type: 'textColor', attrs: { color: '#d32f2f' } }] }] }] })
+    box.replaceChildren(contentToDOM(styled))
+    expect([box.querySelector('p')!.style.textAlign, box.querySelector('span')!.style.color]).toEqual(['center', 'rgb(211, 47, 47)'])
+    expect(() => contentToDOM({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
+  })
+
+  it('contentToHTML and contentToDOM also take HTML, cleaned like setContent', () => {
+    const bad = '<p>hi<img src=x onerror=alert(1)><script>1</script></p>'
+    expect(contentToHTML(bad)).toBe('<p>hi</p>')
+    const box = document.createElement('div')
+    box.append(contentToDOM(bad))
+    expect(box.innerHTML).toBe('<p>hi</p>')
+  })
+
+  it('htmlToContent: HTML → saved JSON with the editor\'s features, so it loads in that editor', () => {
+    expect(htmlToContent('<p><b>x</b></p>')).toEqual(v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'bold' }] }] }] }))
+    const table = '<table><tr><td>cell</td></tr></table><p><a href="javascript:alert(1)">bad</a></p>'
+    const plain = htmlToContent(table) // the basics: no table, no link; their text stays
+    expect(JSON.stringify(plain)).not.toMatch(/table|link|javascript/)
+    expect(() => createEditor(document.createElement('div'), { content: plain })).not.toThrow()
+    const withTable = htmlToContent(table, { features: { table: true } })
+    expect(JSON.stringify(withTable)).toContain('"table"')
+    expect(createEditor(document.createElement('div'), { content: withTable, features: { table: true } }).getContent()).toEqual(withTable)
+    expect(() => htmlToContent(v(rich) as never)).toThrow(TypeError)
+    expect(() => htmlToContent('<p>x</p>', { features: { nope: true } as never })).toThrow()
+  })
+
+  describe('repairContent: saved JSON that no longer loads → what can be kept, and what was dropped', () => {
+    const para = (...content: DocJSON[]) => ({ type: 'paragraph', content })
+    const text = (t: string, marks?: DocJSON[]) => ({ type: 'text', text: t, ...(marks ? { marks } : {}) })
+    const load = (content: Content, features = {}) => createEditor(document.createElement('div'), { content, features })
+
+    it('a feature turned off since (table): the post opens, the cell text is kept, table is reported', () => {
+      const saved = htmlToContent('<p>Intro</p><table><tr><td>cell</td></tr></table>', { features: { table: true } })
+      expect(() => load(saved)).toThrow() // loading still fails by default
+      const { content, dropped } = repairContent(saved)
+      expect(load(content).getText()).toBe('Intro\ncell')
+      expect(dropped).toEqual(expect.arrayContaining(['table', 'table_row', 'table_cell']))
+    })
+
+    it('a bad link: the link goes, the text and its other marks stay', () => {
+      const saved = v({ type: 'doc', content: [para(text('Hi '), text('there', [{ type: 'bold' }, { type: 'link', attrs: { href: 'javascript:alert(1)' } }]))] })
+      expect(() => load(saved as Content, { link: true })).toThrow()
+      const { content, dropped } = repairContent(saved as Content, { features: { link: true } })
+      expect(load(content, { link: true }).getHTML()).toBe('<p>Hi <strong>there</strong></p>')
+      expect(dropped).toEqual(['link'])
+    })
+
+    it('an unknown block keeps its text; a heading level no longer allowed keeps its text; good content comes back as it is', () => {
+      const saved = v({ type: 'doc', content: [{ type: 'widget', content: [para(text('inside'))] }, { type: 'heading', attrs: { level: 6 }, content: [text('Six')] }, para(text('ok', [{ type: 'italic' }]))] })
+      const { content, dropped } = repairContent(saved as Content)
+      expect(load(content).getHTML()).toBe('<p>inside</p><p>Six</p><p><em>ok</em></p>')
+      expect(dropped.sort()).toEqual(['heading', 'widget'])
+      const good = v(rich)
+      expect(repairContent(good)).toEqual({ content: good, dropped: [] })
+      expect(() => repairContent({ version: 2, doc: { type: 'doc' } } as never)).toThrow(/version/)
+    })
+  })
+
+  it('mentionsOf comes from the main entry too', () => {
+    const saved = v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { trigger: '@', id: 'u1', label: 'Ada' } }] }] })
+    expect(mentionsOf(saved)).toEqual([{ trigger: '@', id: 'u1', label: 'Ada' }])
   })
 
   it('HTML round-trip: load HTML, get the same HTML and document back', () => {
@@ -548,6 +616,15 @@ describe('configuration', () => {
       expect(wideBar.classList.contains('editor-toolbar-row')).toBe(false)
       expect((wideBar.querySelector('.editor-more') as HTMLElement).hidden).toBe(true)
       expect(wideBar.querySelectorAll('.editor-more-panel > *')).toHaveLength(0)
+
+      // Phones: menus go into ⋮ first, then buttons from the right, so Bold and Italic stay in view
+      barWidth = 230
+      const phone = document.createElement('div')
+      createEditor(phone, { toolbar: ['heading', 'bold', 'italic', '|', 'undo', 'redo'] })
+      const phoneBar = phone.querySelector('.editor-toolbar')!
+      expect(names(phoneBar)).toEqual(['Bold (Ctrl/Cmd+B)', 'Italic (Ctrl/Cmd+I)', 'editor-separator', 'Undo (Ctrl/Cmd+Z)', 'editor-more'])
+      const phonePanel = phoneBar.querySelector('.editor-more-panel')!
+      expect(names(phonePanel)).toEqual(['editor-dropdown editor-dropdown-heading', 'Redo (Ctrl/Cmd+Y)']) // in the bar's order
     } finally {
       rect.mockRestore()
       vi.unstubAllGlobals()
@@ -860,6 +937,175 @@ describe('dropped files: the browser never opens them', () => {
   })
 })
 
+describe('chat box layouts: frame: false and the toolbar under the text', () => {
+  it('frame: false marks the box (CSS drops the frame); destroy removes the mark; a bad value throws', () => {
+    const el = document.createElement('div')
+    const editor = createEditor(el, { frame: false })
+    expect(el.classList.contains('editor-no-frame')).toBe(true)
+    editor.destroy()
+    expect(el.classList.contains('editor-no-frame')).toBe(false)
+    createEditor(el).destroy()
+    expect(el.classList.contains('editor-no-frame')).toBe(false) // the default keeps the frame
+    expect(() => createEditor(document.createElement('div'), { frame: 'no' as never })).toThrow(/frame/)
+  })
+
+  it("toolbar: { position: 'bottom' } puts the toolbar after the text (also in Tab order), before the footer", () => {
+    const el = document.createElement('div')
+    createEditor(el, { toolbar: { position: 'bottom' }, features: { wordCount: true } })
+    expect([...el.children].map((child) => child.className.split(' ')[0])).toEqual(['ProseMirror', 'editor-toolbar', 'editor-footer'])
+    const top = document.createElement('div')
+    createEditor(top, { toolbar: { position: 'top' } })
+    expect(top.firstElementChild!.className).toBe('editor-toolbar')
+    expect(() => createEditor(document.createElement('div'), { toolbar: { position: 'left' as never } })).toThrow(/position/)
+  })
+})
+
+describe("custom toolbar buttons: the app's own buttons in the toolbar", () => {
+  const button = (el: HTMLElement, name: string) => el.querySelector<HTMLButtonElement>(`.editor-toolbar [data-command="${name}"]`)!
+
+  it('runs with the editor, is greyed out while enabled() is false, and sits at the end with end: true', () => {
+    const el = document.createElement('div')
+    const sent: string[] = []
+    const editor = createEditor(el, {
+      toolbar: ['bold', { name: 'send', title: 'Send (Enter)', icon: '➤', end: true, enabled: (e) => !e.isEmpty(), run: (e) => (sent.push(e.getText()), e.setContent('')) }, 'italic'],
+    })
+    const send = button(el, 'send')
+    expect(send.title).toBe('Send (Enter)')
+    expect(send.getAttribute('aria-label')).toBe('Send (Enter)')
+    expect(send.textContent).toBe('➤')
+    expect(send.parentElement!.className).toBe('editor-toolbar-end') // after the other buttons, never in ⋮
+    expect(el.querySelector('.editor-toolbar')!.lastElementChild).toBe(send.parentElement)
+    expect(send.disabled).toBe(true) // empty: from the start
+    editor.insertText('hi')
+    expect(send.disabled).toBe(false)
+    send.click()
+    expect(sent).toEqual(['hi'])
+    expect(button(el, 'send').disabled).toBe(true) // cleared by run (setContent draws the toolbar again)
+    editor.insertText('x')
+    expect(button(el, 'send').disabled).toBe(false)
+    editor.setEditable(false)
+    expect(button(el, 'send').disabled).toBe(true) // read-only: like our buttons
+  })
+
+  it('a text icon stays text; an element is copied; no icon shows the title; our buttons get data-command too', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const items = [{ name: 'a', title: 'A', icon: '<img src=x onerror=alert(1)>', run() {} }, { name: 'b', title: 'B', icon: svg, run() {} }, { name: 'c', title: 'Attach', run() {} }, 'bold' as const]
+    const one = document.createElement('div')
+    const two = document.createElement('div')
+    createEditor(one, { toolbar: items })
+    createEditor(two, { toolbar: items }) // the same element in two editors: each gets its own copy
+    expect(button(one, 'a').textContent).toBe('<img src=x onerror=alert(1)>')
+    expect(button(one, 'a').querySelector('img')).toBeNull()
+    expect(button(one, 'b').querySelector('svg')).not.toBe(svg)
+    expect(button(two, 'b').querySelector('svg')).toBeTruthy()
+    expect(button(one, 'c').textContent).toBe('Attach')
+    expect(button(one, 'bold').title).toMatch(/^Bold/)
+  })
+
+  it('a bad button throws', () => {
+    const make = (item: unknown) => () => createEditor(document.createElement('div'), { toolbar: [item as never] })
+    const run = () => {}
+    expect(make(null)).toThrow(/name/)
+    expect(make({ name: 'a b', title: 'x', run })).toThrow(/name/)
+    expect(make({ name: 'bold', title: 'x', run })).toThrow(/already used/)
+    expect(make({ name: 'a', run })).toThrow(/title/)
+    expect(make({ name: 'a', title: 'x' })).toThrow(/run/)
+    expect(make({ name: 'a', title: 'x', run, icon: 5 })).toThrow(/icon/)
+    expect(make({ name: 'a', title: 'x', run, enabled: true })).toThrow(/enabled/)
+    expect(make({ name: 'a', title: 'x', run, end: 'yes' })).toThrow(/end/)
+  })
+})
+
+describe('onFiles: pasted and dropped files no feature takes go to the app', () => {
+  const pdf = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+  const png = new File(['x'], 'b.png', { type: 'image/png' })
+  const drop = (el: HTMLElement, files: File[]) => {
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperties(event, { dataTransfer: { value: { files, types: ['Files'], getData: () => '' } }, clientX: { value: 10 }, clientY: { value: 10 } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+    return event
+  }
+  /** A paste of files; `text` adds HTML and text, like Word (which adds a picture of the copied text). */
+  const paste = (el: HTMLElement, files: File[], text = '') => {
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    const data: Record<string, string> = text ? { 'text/html': `<p>${text}</p>`, 'text/plain': text } : {}
+    Object.defineProperty(event, 'clipboardData', { value: { types: [...Object.keys(data), 'Files'], files, getData: (t: string) => data[t] ?? '' } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+    return event
+  }
+  const setup = (features = {}) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p>Text</p>', features })
+    const got = vi.fn()
+    const remove = editor.onFiles(got)
+    return { el, editor, got, remove, messages: () => el.querySelectorAll('.editor-upload-failed').length }
+  }
+
+  it('a dropped or pasted file goes to the listener instead of "not allowed"; the document is unchanged', () => {
+    const { el, editor, got, messages } = setup()
+    expect(drop(el, [pdf]).defaultPrevented).toBe(true)
+    expect(got).toHaveBeenLastCalledWith([pdf], 'drop')
+    expect(paste(el, [pdf, png]).defaultPrevented).toBe(true)
+    expect(got).toHaveBeenLastCalledWith([pdf, png], 'paste')
+    expect([messages(), editor.getHTML()]).toEqual([0, '<p>Text</p>'])
+    el.remove()
+  })
+
+  it('features take their files first; the listener gets the rest', () => {
+    const upload = vi.fn(() => new Promise<{ url: string }>(() => {}))
+    const { el, got } = setup({ image: { upload } })
+    drop(el, [png, pdf])
+    expect(upload).toHaveBeenCalledWith(png, expect.any(Function))
+    expect(got).toHaveBeenCalledWith([pdf], 'drop')
+    paste(el, [png])
+    expect(got).toHaveBeenCalledTimes(1) // all taken: the listener is not called
+    el.remove()
+  })
+
+  it('a paste with text (Word) pastes the text; read-only and a removed listener get nothing', () => {
+    const { el, editor, got, remove, messages } = setup()
+    paste(el, [png], 'From Word')
+    expect(got).not.toHaveBeenCalled()
+    expect(editor.getText()).toContain('From Word')
+    editor.setEditable(false)
+    drop(el, [pdf])
+    expect(got).not.toHaveBeenCalled()
+    editor.setEditable(true)
+    remove()
+    drop(el, [pdf])
+    expect([got.mock.calls.length, messages()]).toEqual([0, 1]) // no listener: "not allowed" as before
+    el.remove()
+  })
+})
+
+describe('strict CSP (style-src without unsafe-inline): styles are read from the attribute', () => {
+  // Chrome and Safari leave el.style empty in parsed HTML under such a CSP: simulate it, the attribute stays.
+  const blockParsedStyles = () => {
+    const parse = DOMParser.prototype.parseFromString
+    return vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (this: DOMParser, html: string, type: DOMParserSupportedType) {
+      const doc = parse.call(this, html, type)
+      for (const el of doc.querySelectorAll<HTMLElement>('[style]')) {
+        const attr = el.getAttribute('style')!
+        el.style.cssText = ''
+        el.setAttribute('data-css', attr) // jsdom ties the attribute to el.style: keep it aside, put it back below
+      }
+      for (const el of doc.querySelectorAll<HTMLElement>('[data-css]')) {
+        Object.defineProperty(el, 'getAttribute', { value: (name: string) => (name === 'style' ? el.dataset.css! : Element.prototype.getAttribute.call(el, name)) })
+        el.setAttribute('style', '') // matched by [style], empty CSSOM until readStyles sets it
+      }
+      return doc
+    })
+  }
+
+  it('loading HTML keeps colours and alignment', () => {
+    const spy = blockParsedStyles()
+    const editor = createEditor(document.createElement('div'), { features: { textColor: true, alignment: true } })
+    editor.setContent('<p style="text-align: center"><span style="color: #d32f2f">red</span></p>')
+    spy.mockRestore()
+    expect(editor.getContent().doc.content).toEqual([{ type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: 'red', marks: [{ type: 'textColor', attrs: { color: '#d32f2f' } }] }] }])
+  })
+})
+
 describe('events and state: onFocus, onBlur, isEmpty, isDirty, markClean', () => {
   /** An edit like a user's: a plain-text paste at the cursor. */
   const typeText = (el: HTMLElement, text: string) => {
@@ -971,6 +1217,52 @@ describe('events and state: onFocus, onBlur, isEmpty, isDirty, markClean', () =>
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('focus and insertText', () => {
+  it('focus() puts the focus in the text', () => {
+    const el = document.createElement('div')
+    document.body.append(el)
+    const editor = createEditor(el, { content: '<p>hi</p>' })
+    editor.focus()
+    expect(document.activeElement).toBe(el.querySelector('.ProseMirror'))
+    el.remove()
+  })
+
+  it('insertText replaces the selection, keeps the style there, and is one Undo step', () => {
+    const el = document.createElement('div')
+    document.body.append(el)
+    const editor = createEditor(el, { content: '<p>say <strong>hi</strong> now</p>' })
+    selectText(el, 'hi')
+    editor.insertText('😀 yo')
+    expect(editor.getHTML()).toBe('<p>say <strong>😀 yo</strong> now</p>')
+    ctrl(el, 'z')
+    expect(editor.getHTML()).toBe('<p>say <strong>hi</strong> now</p>')
+    expect(() => editor.insertText(5 as unknown as string)).toThrow(TypeError)
+    el.remove()
+  })
+
+  it('a new line becomes a line break; in a code block a new line; a space with lineBreak: false', () => {
+    const lines = createEditor(document.createElement('div'), { content: '<p></p>' })
+    lines.insertText('a\nb\r\nc')
+    expect(lines.getHTML()).toBe('<p>a<br>b<br>c</p>')
+    const code = createEditor(document.createElement('div'), { content: '<pre><code></code></pre>', features: { codeBlock: true } })
+    code.insertText('a\nb')
+    expect(code.getText()).toBe('a\nb')
+    const noBreaks = createEditor(document.createElement('div'), { content: '<p></p>', features: { lineBreak: false } })
+    noBreaks.insertText('a\nb')
+    expect(noBreaks.getHTML()).toBe('<p>a b</p>')
+  })
+
+  it('calls onChange like an edit', () => {
+    const editor = createEditor(document.createElement('div'))
+    const changes: Content[] = []
+    editor.onChange((c) => changes.push(c))
+    editor.insertText('x')
+    expect(changes).toHaveLength(1)
+    editor.insertText('')
+    expect(changes).toHaveLength(1) // nothing changed
   })
 })
 

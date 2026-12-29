@@ -1,4 +1,4 @@
-import { DOMParser as SchemaParser, DOMSerializer, Node, type Schema } from 'prosemirror-model'
+import { DOMParser as SchemaParser, DOMSerializer, Fragment, Node, type Schema } from 'prosemirror-model'
 
 export const CONTENT_VERSION = 1
 
@@ -15,9 +15,12 @@ export function docToContent(doc: Node): Content {
   return { version: CONTENT_VERSION, doc: doc.toJSON() }
 }
 
-/** Turns saved JSON or an HTML string into a document. Throws if the JSON doesn't fit the schema. */
-export function contentToDoc(content: Content | string, schema: Schema): Node {
-  const doc = typeof content === 'string' ? htmlToDoc(content, schema) : jsonToDoc(content, schema)
+/**
+ * Turns saved JSON or an HTML string into a document. Throws if the JSON doesn't fit the schema. `page`: the document
+ * to parse HTML with when there is no browser (a server DOM such as jsdom); default the browser's.
+ */
+export function contentToDoc(content: Content | string, schema: Schema, page?: Document): Node {
+  const doc = typeof content === 'string' ? htmlToDoc(content, schema, page) : jsonToDoc(content, schema)
   doc.check() // throws if the structure or attributes break the schema
   return doc
 }
@@ -33,19 +36,132 @@ function jsonToDoc(content: Content, schema: Schema): Node {
  * - The schema parser keeps only what the schema knows (p, plus the enabled features: h1-h3, ul, ol, li, strong/b, em/i).
  *   Everything else (script, style, links, images, attributes like onclick) is dropped; its text is kept.
  */
-function htmlToDoc(html: string, schema: Schema): Node {
-  const dom = new DOMParser().parseFromString(html, 'text/html')
-  return SchemaParser.fromSchema(schema).parse(dom.body)
+function htmlToDoc(html: string, schema: Schema, page?: Document): Node {
+  return SchemaParser.fromSchema(schema).parse(readStyles(parseHTML(html, page)))
+}
+
+/**
+ * HTML → the `<body>` of an inert document: the browser's DOMParser, or with `page` (a server DOM) its window's
+ * DOMParser, else a new document of its own (`createHTMLDocument`: no window, so nothing runs or loads).
+ */
+function parseHTML(html: string, page?: Document): HTMLElement {
+  const Parser = page ? page.defaultView?.DOMParser : DOMParser
+  if (Parser) return new Parser().parseFromString(html, 'text/html').body
+  const inert = page!.implementation.createHTMLDocument('')
+  inert.body.innerHTML = html // a separate inert document, never the live page
+  return inert.body
+}
+
+/**
+ * Under a strict CSP (`style-src` without 'unsafe-inline') Chrome and Safari leave `el.style` empty in parsed HTML, so
+ * colours, sizes and alignment would be lost. Setting it from the attribute (CSSOM) is allowed. The elements are inert
+ * (a parsed or detached document); the schema still keeps only the styles it knows, with their values checked.
+ */
+export function readStyles<T extends ParentNode>(root: T): T {
+  for (const el of root.querySelectorAll<HTMLElement>('[style]')) el.style.cssText = el.getAttribute('style')!
+  return root
+}
+
+/** The schema's parser for pasted and dropped HTML, reading styles under a strict CSP too (`readStyles`). */
+export function clipboardParser(schema: Schema): SchemaParser {
+  const parser = SchemaParser.fromSchema(schema)
+  return Object.assign(Object.create(parser) as SchemaParser, {
+    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(readStyles(dom), options),
+  })
 }
 
 /** Document → clean HTML, built from the document (not the editor's screen), so no editor classes or attributes. */
-export function docToHTML(doc: Node): string {
-  return docToDOM(doc).innerHTML
+export function docToHTML(doc: Node, page?: Document): string {
+  return docToDOM(doc, page).innerHTML
 }
 
 /** Document → a detached `<div>` holding its HTML elements (built by the serializer, never parsed from a string). */
-export function docToDOM(doc: Node): HTMLElement {
-  const div = document.createElement('div')
-  div.append(DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document }))
+export function docToDOM(doc: Node, page: Document = document): HTMLElement {
+  const div = page.createElement('div')
+  div.append(docToFragment(doc, page))
   return div
+}
+
+/** Document → its HTML elements in a fragment (serializer DOM: no HTML string, no innerHTML; styles set through CSSOM). */
+export function docToFragment(doc: Node, page: Document = document): DocumentFragment {
+  serializing.page = page
+  try {
+    return DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document: page }) as DocumentFragment
+  } finally {
+    serializing.page = undefined
+  }
+}
+
+/** The page's document; on a server (no browser) a clear error: there the app passes one. */
+export function browserDocument(): Document {
+  if (typeof document === 'undefined') throw new Error('No browser here: pass a document from a server DOM, e.g. contentToHTML(content, { document: new JSDOM().window.document })')
+  return document
+}
+
+/** The document `docToFragment` is building in, for a `toDOM` that makes elements itself (image): a server DOM too. */
+export const serializing: { page?: Document } = {}
+
+/**
+ * Saved JSON that no longer loads (a feature turned off since, a bad link, a broken value) → what can be kept.
+ * Each part that loads with `known` (every loaded feature) is drawn as HTML as it is; a part that doesn't is unwrapped
+ * (its text kept; a text's marks kept one by one when valid). Then `schema` (the editor's) parses that HTML like
+ * `setContent(html)`: what it doesn't know is dropped, its text kept, values checked. All in an inert document.
+ * `dropped`: node and mark names found less often after (nodes by count, marks by the length of text they cover).
+ */
+export function repairDoc(content: Content, schema: Schema, known: Schema): { doc: Node; dropped: string[] } {
+  if (content?.version !== CONTENT_VERSION) throw new RangeError(`Unsupported content version: ${content?.version}`)
+  const page = document.implementation.createHTMLDocument('')
+  const serializer = DOMSerializer.fromSchema(known)
+  const fromJSON = (json: DocJSON) => {
+    const node = known.nodeFromJSON(json)
+    node.check()
+    return node
+  }
+  const draw = (json: unknown): globalThis.Node[] => {
+    if (!json || typeof json !== 'object') return []
+    const j = json as DocJSON
+    try {
+      return [serializer.serializeFragment(Fragment.from(fromJSON(j)), { document: page })]
+    } catch {
+      if (typeof j.text === 'string') {
+        const marks = (Array.isArray(j.marks) ? j.marks : []).filter((mark) => {
+          try {
+            return !!fromJSON({ type: 'text', text: 'x', marks: [mark] })
+          } catch {
+            return false
+          }
+        })
+        return marks.length ? draw({ ...j, marks }) : [page.createTextNode(j.text)]
+      }
+      const inside = Array.isArray(j.content) ? j.content.flatMap(draw) : []
+      try {
+        // A known node with a broken child: keep the node (e.g. a paragraph's alignment), its children drawn one by one
+        const node = known.nodes[j.type].create(j.attrs as never) // unknown type: throws, so a plain box (its values: checked by the parse)
+        const { dom, contentDOM } = DOMSerializer.renderSpec(page, node.type.spec.toDOM!(node))
+        if (!contentDOM) throw new Error('leaf')
+        contentDOM.append(...inside)
+        return [dom]
+      } catch {
+        const box = page.createElement('div')
+        box.append(...inside)
+        return [box]
+      }
+    }
+  }
+  const holder = page.createElement('div')
+  holder.append(...(Array.isArray(content.doc?.content) ? content.doc.content.flatMap(draw) : []))
+  const doc = SchemaParser.fromSchema(schema).parse(readStyles(holder))
+  doc.check()
+  const tally = (json: unknown, counts: Record<string, number>) => {
+    if (!json || typeof json !== 'object') return counts
+    const j = json as DocJSON
+    if (typeof j.text === 'string') {
+      for (const mark of Array.isArray(j.marks) ? j.marks : []) counts[mark?.type] = (counts[mark?.type] ?? 0) + j.text.length
+    } else if (j.type !== 'doc') counts[j.type] = (counts[j.type] ?? 0) + 1
+    if (Array.isArray(j.content)) j.content.forEach((child) => tally(child, counts))
+    return counts
+  }
+  const before = tally(content.doc, {})
+  const after = tally(doc.toJSON(), {})
+  return { doc, dropped: Object.keys(before).filter((name) => (after[name] ?? 0) < before[name]) }
 }

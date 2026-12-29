@@ -3,31 +3,58 @@ import { EditorState, type Command, type Plugin } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, chainCommands } from 'prosemirror-commands'
-import type { Schema } from 'prosemirror-model'
+import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model'
 import { createSchema } from './core/schema.js'
 import { toolbar, toolbarControls } from './core/toolbar.js'
 import { plainTextPaste, textStats, trailingLine } from './core/helpers.js'
-import { fileDrop } from './core/upload.js'
+import { fileDrop, type FilesListener } from './core/upload.js'
 import type { Limit } from './features/limit.js'
-import { allFeaturesOn, resolveFeatures, type Features, type ToolbarItem } from './config.js'
-import type { ActiveFeature, Feature } from './features/feature.js'
-import { type Content, contentToDoc, docToContent, docToHTML } from './content.js'
+import { allFeaturesOn, resolveFeatures, type Features, type Mention, type ToolbarItem } from './config.js'
+import type { ActiveFeature, Feature, TextFormat, ToolbarControl } from './features/feature.js'
+import { type Content, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
 
 // The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (basics + `use`).
 // `available` = the feature code that entry loaded.
 
+/** The app's own toolbar button (e.g. Send in a chat box), in the `toolbar` list. Works like ours: keyboard, tooltip, read-only. */
+export interface CustomButton {
+  /** A unique name (letters, digits, - or _), e.g. 'send'; also the button's `data-command`. */
+  name: string
+  /** Tooltip and the name screen readers say, e.g. 'Send (Enter)'. */
+  title: string
+  /** An element (copied, e.g. an `<svg>`) or a short text such as '➤' (shown as text, never read as HTML). Without it the title shows. */
+  icon?: string | Element
+  /** Runs on click, with this editor. */
+  run: (editor: Editor) => void
+  /** Greyed out while this returns false, e.g. `(editor) => !editor.isEmpty()`. Checked after every change. */
+  enabled?: (editor: Editor) => boolean
+  /** `true` = at the right end of the toolbar, never moved into the ⋮ menu (e.g. Send). */
+  end?: boolean
+}
+
 export interface EditorOptions {
   /** Starting content: saved JSON ({ version, doc }) or an HTML string. */
   content?: Content | string
-  /** Which editing features are on. Every feature is on by default; set one to `false` to remove it. */
+  /**
+   * Which features are on. The basics (paragraphs, headings, bold, italic, lists, line break, undo/redo) are on by
+   * default; every other feature is opt-in: `true` or its settings turn it on, `false` removes it.
+   */
   features?: Features
   /**
    * The toolbar. `true` (default) = standard layout. `false` = no toolbar (keyboard shortcuts still work).
    * A list = your own buttons in your own order, '|' for a separator: `['bold', 'italic', '|', 'undo', 'redo']`.
-   * An object = `{ items?, wrap? }`: buttons that don't fit on one row go into a "More" (⋮) menu; `wrap: true` wraps them
-   * onto more rows instead while the toolbar is at least 600px wide (narrower, e.g. on phones, it stays one row).
+   * An object = `{ items?, wrap?, position? }`: buttons that don't fit on one row go into a "More" (⋮) menu; `wrap: true`
+   * wraps them onto more rows instead while the toolbar is at least 600px wide (narrower, e.g. on phones, it stays one
+   * row). `position: 'bottom'` puts the toolbar under the text (e.g. a chat box); its menus then open upward.
+   * The app's own buttons go in the list as objects (`CustomButton`), e.g. a Send button with `end: true`.
    */
-  toolbar?: boolean | ToolbarItem[] | { items?: ToolbarItem[]; wrap?: boolean }
+  toolbar?: boolean | (ToolbarItem | CustomButton)[] | { items?: (ToolbarItem | CustomButton)[]; wrap?: boolean; position?: 'top' | 'bottom' }
+  /**
+   * `false` = no frame: the editor draws no border, corners, background or focus ring of its own, so it sits inside
+   * the app's own box (e.g. a chat box with the app's buttons under the text). The app's box shows focus
+   * (`:focus-within`). Default `true`.
+   */
+  frame?: boolean
   /**
    * Colours: 'light', 'dark' or 'auto' (follows the system setting). Without it the editor follows the page's CSS
    * color-scheme (light on most pages). Sets `data-theme` on the element, which the app may also change later.
@@ -58,11 +85,18 @@ export interface Editor {
    */
   getText(): string
   /**
+   * The document as Markdown (needs the `markdown` feature): bold, italic, strike, code, links, headings, lists,
+   * task lists, quotes, code blocks, lines, pictures; mentions as their text; other formatting is left out.
+   */
+  getMarkdown(): string
+  /**
    * Replace the document with saved JSON or an HTML string. HTML is cleaned: anything the editor
    * doesn't support (scripts, links, images, styles, event attributes, turned-off features) is removed.
+   * `{ format: 'markdown' }`: the string is Markdown (needs the `markdown` feature), cleaned the same way; add
+   * `mentions` (e.g. the `mentionsOf` kept with the message) to make its `@names` mentions again.
    * Throws on JSON that doesn't fit the schema or has an unknown version. Clears undo history.
    */
-  setContent(content: Content | string): void
+  setContent(content: Content | string, options?: LoadOptions): void
   /**
    * Called after every edit (typing, toolbar, undo/redo) with the new JSON (not when content is loaded). Returns a function
    * that removes the listener. `{ wait: 1000 }` = once the edits pause for that many milliseconds, with the latest
@@ -81,6 +115,21 @@ export interface Editor {
   onFocus(listener: () => void): () => void
   /** Called when the focus leaves the whole editor (not when it moves to the toolbar or a popup). Returns a remover. */
   onBlur(listener: () => void): () => void
+  /**
+   * Pasted or dropped files that no feature takes (image / file uploads take theirs first) go to `listener` instead of
+   * the editor, e.g. to the app's own attachment tray: `how` is 'paste' or 'drop'. Without a listener a dropped file
+   * shows "this file type isn't allowed". A paste with text (Word adds a picture of the copied text) pastes the text.
+   * Not in read-only. Returns a function that removes the listener.
+   */
+  onFiles(listener: (files: File[], how: 'paste' | 'drop') => void): () => void
+  /** Puts the focus in the text, with the cursor where it was (e.g. after a click on the app's emoji or Send button). */
+  focus(): void
+  /**
+   * Types `text` at the cursor, replacing the selection, as one Undo step (e.g. an emoji from the app's picker). Keeps
+   * the text style at the cursor; a new line becomes a line break (a new line in a code block; a space with `lineBreak: false`).
+   * Clear the editor with `setContent('')`.
+   */
+  insertText(text: string): void
   /** True when the document is a single empty paragraph (e.g. to disable a Send button). */
   isEmpty(): boolean
   /** True when the content differs from what was last loaded (`content`, `setContent`) or marked saved (`markClean`). */
@@ -90,14 +139,95 @@ export interface Editor {
   destroy(): void
 }
 
-/** Saved JSON → clean HTML with a schema of every loaded feature (so it reads anything those features saved). */
-export const contentToHTMLWith = (content: Content, available: Feature<any>[]): string =>
-  docToHTML(contentToDoc(content, createSchema(allFeaturesOn(available))))
+/** How `setContent` / `contentToDOM` read a string: its format and, for Markdown, the mentions to make again. */
+export interface LoadOptions {
+  /** 'html' (default; JSON is always read as JSON) or 'markdown' (needs the `markdown` feature). */
+  format?: 'html' | 'markdown'
+  /**
+   * Markdown only (needs `mentions`): each `@label` of these, as a whole word, becomes that mention again (longest
+   * first, not in code), e.g. the `mentionsOf(content)` the app kept next to a Markdown message.
+   */
+  mentions?: Mention[]
+}
+
+/** Saved JSON, HTML or a text format → a checked document of `schema` (`active` = its features: formats, load options). */
+export function readContent(content: Content | string, options: LoadOptions | null | undefined, schema: Schema, active: ActiveFeature[], page?: Document): ProseMirrorNode {
+  const { format = 'html', ...extra } = options ?? {}
+  const names = Object.keys(extra).filter((name) => (extra as Record<string, unknown>)[name] !== undefined)
+  if (format !== 'html' && format !== 'markdown') throw new Error(`format must be 'html' or 'markdown', got ${JSON.stringify(format)}`)
+  if (format === 'html') {
+    if (names.length) throw new Error(`${names[0]} works with format: 'markdown'`)
+    return contentToDoc(content, schema, page)
+  }
+  if (typeof content !== 'string') throw new TypeError(`${format} content must be a text`)
+  const needs = (name: string) => new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
+  const parts = <K extends 'formats' | 'loadOptions'>(key: K) =>
+    Object.assign({}, ...active.map(({ feature, settings }) => feature[key]?.(schema, settings))) as ReturnType<NonNullable<Feature[K]>>
+  const read = parts('formats')[format]
+  if (!read) throw needs(format)
+  let doc = read.parse(content, page ?? document)
+  const loaders = parts('loadOptions')
+  for (const name of names) {
+    if (!loaders[name]) throw needs(name)
+    doc = loaders[name](doc, (extra as Record<string, unknown>)[name])
+  }
+  doc.check() // text from outside: never skip the schema check
+  return doc
+}
+
+/** `contentToDOM` / `contentToHTML` options: how to read the content, and `features` (e.g. `{ heading: false }`: left out, as in the editor). */
+export interface ShowOptions extends LoadOptions {
+  features?: Features
+  /**
+   * Without a browser (on a server): a document from a server DOM library, e.g. `new JSDOM().window.document`, to
+   * read and build the HTML in. In a browser leave it out.
+   */
+  document?: Document
+}
+
+/** Saved JSON, HTML (cleaned) or Markdown → clean HTML with every loaded feature on (so it reads anything they saved), except those `features` turns off. */
+export function contentToHTMLWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
+  const active = allFeaturesOn(available, features)
+  return docToHTML(readContent(content, options, createSchema(active), active, page), page)
+}
+
+/** Saved JSON (HTML, Markdown) → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
+export function contentToDOMWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
+  const active = allFeaturesOn(available, features)
+  return docToFragment(readContent(content, options, createSchema(active), active, page), page)
+}
+
+/** HTML → saved JSON, cleaned like `setContent(html)`, with the schema of these features (the editor's: so it loads there). */
+export function htmlToContentWith(html: string, features: Features | undefined, available: Feature<any>[]): Content {
+  if (typeof html !== 'string') throw new TypeError(`htmlToContent needs an HTML text, got ${typeof html}`)
+  return docToContent(contentToDoc(html, createSchema(resolveFeatures(features, available))))
+}
+
+/** What `repairContent` gives: content that loads in the editor, and the node / mark names that were dropped. */
+export interface Repaired {
+  content: Content
+  dropped: string[]
+}
+
+/** Saved JSON → content that loads with these features (unchanged, `dropped: []`, when it already does). */
+export function repairContentWith(content: Content, features: Features | undefined, available: Feature<any>[]): Repaired {
+  const schema = createSchema(resolveFeatures(features, available))
+  try {
+    return { content: docToContent(contentToDoc(content, schema)), dropped: [] }
+  } catch {
+    const { doc, dropped } = repairDoc(content, schema, createSchema(allFeaturesOn(available)))
+    return { content: docToContent(doc), dropped }
+  }
+}
 
 /** Plugins from the enabled features (e.g. history), their shortcuts, normal typing keys, and the toolbar. */
-function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: NonNullable<EditorOptions['toolbar']>, plainText: boolean): Plugin[] {
+function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: NonNullable<EditorOptions['toolbar']>, plainText: boolean, files: Set<FilesListener>, doc: Document, editor: () => Editor | undefined): Plugin[] {
   const bar = toolbarOption === true ? {} : Array.isArray(toolbarOption) ? { items: toolbarOption } : toolbarOption
+  if (bar && bar.position !== undefined && bar.position !== 'top' && bar.position !== 'bottom')
+    throw new Error(`toolbar position must be 'top' or 'bottom', got ${String(bar.position)}`)
   const controls = toolbarControls(schema, active)
+  // The app's own buttons become toolbar controls like ours (before the features' plugins: the menu bar can list them too)
+  const items = bar === false ? undefined : bar.items?.map((item) => (typeof item === 'string' ? item : customButton(item, controls, doc, editor)))
   // A key used by several features (e.g. Enter in lists and checklists): each is tried in feature order until one acts.
   const keys: Record<string, Command> = {}
   for (const { feature, settings } of active) {
@@ -106,26 +236,62 @@ function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: N
   return [
     trailingLine(), // first: before table keys
     plainTextPaste(plainText), // before the features' paste handling (Word cleanup, uploads)
-    fileDrop(), // dropped files: to the feature that takes them, else "not allowed"; the browser never opens them
+    fileDrop(files), // pasted / dropped files: to the feature that takes them, else the app (onFiles); the browser never opens them
     ...active.flatMap(({ feature, settings }) => feature.plugins?.(schema, settings, controls) ?? []),
     keymap(keys),
     keymap(baseKeymap),
-    ...(bar === false ? [] : [toolbar(controls, bar.items, bar.wrap)]),
+    ...(bar === false ? [] : [toolbar(controls, items, bar.wrap, bar.position === 'bottom')]),
   ]
 }
 
+/** Checks an app's button and adds it to `controls` as a toolbar button; returns its name for the layout. */
+function customButton(item: CustomButton, controls: Record<string, ToolbarControl>, doc: Document, editor: () => Editor | undefined): string {
+  const { name, title, icon, run, enabled, end } = item ?? ({} as CustomButton)
+  if (typeof name !== 'string' || !/^[\w-]+$/.test(name)) throw new TypeError(`A toolbar button needs a name (letters, digits, - or _), got ${JSON.stringify(name)}`)
+  if (name in controls) throw new Error(`Toolbar button name "${name}" is already used`)
+  if (typeof title !== 'string' || !title) throw new TypeError(`Toolbar button "${name}" needs a title`)
+  if (typeof run !== 'function') throw new TypeError(`Toolbar button "${name}" needs a run function`)
+  if (enabled !== undefined && typeof enabled !== 'function') throw new TypeError(`Toolbar button "${name}": enabled must be a function`)
+  if (end !== undefined && typeof end !== 'boolean') throw new TypeError(`Toolbar button "${name}": end must be true or false`)
+  if (icon !== undefined && typeof icon !== 'string' && (icon as Node)?.nodeType !== 1) throw new TypeError(`Toolbar button "${name}": icon must be a text or an element`)
+  controls[name] = {
+    type: 'button',
+    title,
+    end,
+    // A text icon is set as text, never as HTML; an element is copied into each place it's drawn
+    icon: icon === undefined ? '' : typeof icon === 'string' ? doc.createTextNode(icon) : icon,
+    label: icon === undefined ? title : undefined,
+    run(_state, dispatch) {
+      const api = editor() // not yet while the editor is being made: the toolbar checks again once it is
+      if (!api || (enabled && !enabled(api))) return false
+      if (dispatch) run(api)
+      return true
+    },
+  }
+  return name
+}
+
 export function createEditorWith(element: HTMLElement, options: EditorOptions, available: Feature<any>[]): Editor {
-  const { theme } = options
+  const { theme, frame = true } = options
   if (theme !== undefined && theme !== 'light' && theme !== 'dark' && theme !== 'auto') throw new Error(`theme must be 'light', 'dark' or 'auto', got ${String(theme)}`)
+  if (typeof frame !== 'boolean') throw new Error(`frame must be true or false, got ${String(frame)}`)
   // The top-level limit option is the limit feature's setting (a feature, so /core can leave its code out)
   const active = resolveFeatures(options.limit === undefined ? options.features : { ...options.features, limit: options.limit } as Features, available)
   const editorSchema = createSchema(active)
   const { paste = {} } = options
   if (typeof paste !== 'object' || paste === null || (paste.plainText !== undefined && typeof paste.plainText !== 'boolean'))
     throw new Error('paste must be an object like { plainText: true }')
-  const plugins = createPlugins(editorSchema, active, options.toolbar ?? true, paste.plainText ?? false)
-  const createState = (content?: Content | string) =>
-    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : contentToDoc(content, editorSchema), plugins })
+  const fileListeners = new Set<FilesListener>()
+  const plugins = createPlugins(editorSchema, active, options.toolbar ?? true, paste.plainText ?? false, fileListeners, element.ownerDocument, () => api)
+  let api: Editor | undefined // set once made: the app's buttons get it
+  // Text formats besides JSON and HTML come from features (markdown), so /core without them doesn't ship their code
+  const formats: Record<string, TextFormat> = Object.assign({}, ...active.map(({ feature, settings }) => feature.formats?.(editorSchema, settings)))
+  const textFormat = (name: string) => {
+    if (!formats[name]) throw new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
+    return formats[name]
+  }
+  const createState = (content?: Content | string, options?: LoadOptions | null) =>
+    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : readContent(content, options, editorSchema, active), plugins })
   const listeners = new Set<(content: Content) => void>()
   const restarts = new Set<() => void>() // onChange({ wait }) listeners: restart their wait on every edit (no JSON needed)
   const waiting = new Set<() => void>() // onChange({ wait }) calls not made yet: made now (before loading, on destroy)
@@ -137,6 +303,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   element.classList.add('editor-root')
   const appTheme = element.getAttribute('data-theme')
   if (theme) element.setAttribute('data-theme', theme)
+  if (!frame) element.classList.add('editor-no-frame')
 
   // Screen readers: a multi-line text box, named like the app's box (its aria-labelledby or aria-label), else a default.
   const labelledBy = element.getAttribute('aria-labelledby')
@@ -144,6 +311,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   let readOnly = false
   const view = new EditorView(element, {
     state: createState(options.content),
+    clipboardParser: clipboardParser(editorSchema), // pasted HTML keeps its styles under a strict CSP too
     attributes: (): Record<string, string> => ({
       class: 'editor-content', // our styles hook onto this, with or without the toolbar
       role: 'textbox',
@@ -183,15 +351,16 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   element.addEventListener('focusin', onFocusChange)
   element.addEventListener('focusout', onFocusChange)
   const removeTooltips = tooltips(element)
-  const listen = (set: Set<() => void>, listener: () => void) => (set.add(listener), () => set.delete(listener))
+  const listen = <T,>(set: Set<T>, listener: T) => (set.add(listener), () => set.delete(listener))
 
-  return {
+  api = {
     getContent: () => docToContent(view.state.doc),
     getHTML: () => docToHTML(view.state.doc),
     getText: () => view.state.doc.textBetween(0, view.state.doc.content.size, '\n', (leaf) => leaf.type.spec.leafText?.(leaf) ?? ''),
     // Replaces the document and clears undo history. Does not call onChange listeners (a waiting one first gets the old content).
-    setContent(content) {
-      const state = createState(content) // first: bad content throws before anything changes
+    getMarkdown: () => textFormat('markdown').serialize(view.state.doc),
+    setContent(content, options) {
+      const state = createState(content, options) // first (null options = none): bad content throws before anything changes
       callWaiting()
       view.updateState(state)
       clean = view.state.doc
@@ -227,6 +396,20 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
     getStats: () => textStats(view.state.doc),
     onFocus: (listener) => listen(focusListeners, listener),
     onBlur: (listener) => listen(blurListeners, listener),
+    onFiles: (listener) => listen(fileListeners, listener),
+    focus: () => view.focus(),
+    insertText(text) {
+      if (typeof text !== 'string') throw new TypeError(`insertText needs a text, got ${typeof text}`)
+      const { tr } = view.state
+      const lineBreak = editorSchema.nodes.hard_break
+      if (tr.selection.$from.parent.type.spec.code) tr.insertText(text)
+      else
+        text.split(/\r\n?|\n/).forEach((line, i) => {
+          if (i) lineBreak ? tr.replaceSelectionWith(lineBreak.create()) : tr.insertText(' ') // `lineBreak: false`: a space
+          if (line) tr.insertText(line)
+        })
+      if (tr.docChanged) view.dispatch(tr.scrollIntoView())
+    },
     isEmpty() {
       const { doc } = view.state
       return doc.childCount === 1 && doc.firstChild!.type === editorSchema.nodes.paragraph && doc.firstChild!.content.size === 0
@@ -241,13 +424,20 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
       restarts.clear()
       focusListeners.clear()
       blurListeners.clear()
+      fileListeners.clear()
       clearTimeout(checking)
       element.removeEventListener('focusin', onFocusChange)
       element.removeEventListener('focusout', onFocusChange)
       removeTooltips()
       view.destroy()
       if (ownsRoot) element.classList.remove('editor-root')
+      if (!frame) element.classList.remove('editor-no-frame')
       if (theme) appTheme === null ? element.removeAttribute('data-theme') : element.setAttribute('data-theme', appTheme)
     },
   }
+  // The app's own toolbar buttons: checked again now that they can get the editor (only then: a big document counts again)
+  const bar = options.toolbar
+  const items = Array.isArray(bar) ? bar : bar && typeof bar === 'object' ? bar.items : undefined
+  if (items?.some((item) => typeof item !== 'string')) view.updateState(view.state)
+  return api
 }

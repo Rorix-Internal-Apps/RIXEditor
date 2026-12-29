@@ -1,6 +1,6 @@
 import { Plugin, type Command, type EditorState, type Selection } from 'prosemirror-state'
 import type { Schema } from 'prosemirror-model'
-import { DEFAULT_TOOLBAR, type ToolbarItem } from '../config.js'
+import { DEFAULT_TOOLBAR } from '../config.js'
 import type { ActiveFeature, ContextToolbar, DropdownField, ToolbarButton, ToolbarControl, ToolbarDropdown } from '../features/feature.js'
 import { Bubble } from './bubble.js'
 import { textHidden } from './helpers.js'
@@ -26,7 +26,8 @@ function makeButton(doc: Document, className: string, html: string, onClick: (ev
 }
 
 function drawButton(doc: Document, control: ToolbarButton, run: Run): Part {
-  const button = makeButton(doc, 'editor-button', control.icon, () => run(control.run))
+  const button = makeButton(doc, 'editor-button', typeof control.icon === 'string' ? control.icon : '', () => run(control.run))
+  if (typeof control.icon !== 'string') button.append(control.icon.cloneNode(true))
   button.title = control.title
   button.setAttribute('aria-label', control.title)
   if (control.label) {
@@ -493,12 +494,13 @@ function drawDropdown(doc: Document, control: ToolbarDropdown, run: Run, apply: 
  * while the bar is at least `WRAP_MIN_WIDTH` wide (on a phone, rows of buttons would push the text off the screen).
  */
 const WRAP_MIN_WIDTH = 600
-export function toolbar(controls: Record<string, ToolbarControl>, layout?: ToolbarItem[], wrap = false): Plugin {
+export function toolbar(controls: Record<string, ToolbarControl>, layout?: string[], wrap = false, bottom = false): Plugin {
   for (const name of layout ?? []) {
     if (name !== '|' && !(name in controls)) throw new RangeError(`Toolbar item "${name}" is unknown or its feature is off`)
   }
   const names = (layout ?? DEFAULT_TOOLBAR).filter((name) => name === '|' || name in controls)
   if (!names.some((name) => name !== '|')) return new Plugin({}) // no button (every feature off): no empty bar
+  const atEnd = (name: string) => name !== '|' && controls[name].type === 'button' && !!(controls[name] as ToolbarButton).end
   let focusBar: (() => void) | null = null
 
   return new Plugin({
@@ -530,13 +532,19 @@ export function toolbar(controls: Record<string, ToolbarControl>, layout?: Toolb
         if (!active || active === doc.body || bar.contains(active)) view.focus()
       }
 
-      const drawn = drawControls(doc, bar, names, controls, run, apply)
-      view.dom.before(bar)
+      const drawn = drawControls(doc, bar, names.filter((name) => !atEnd(name)), controls, run, apply)
+      bottom ? view.dom.after(bar) : view.dom.before(bar) // under the text: also after it in Tab order and for screen readers
       const keys = rovingFocus(bar, () => view.focus())
       focusBar = keys.focus
-      const overflow = moreMenu(doc, bar, keys.refresh, wrap ? WRAP_MIN_WIDTH : Infinity)
+      // `end` buttons (an app's Send): a group after the ⋮ button, so they stay in the bar
+      const endNames = names.filter(atEnd)
+      const end = endNames.length ? doc.createElement('span') : undefined
+      const endDrawn = end && drawControls(doc, end, endNames, controls, run, apply)
+      const overflow = moreMenu(doc, bar, keys.refresh, wrap ? WRAP_MIN_WIDTH : Infinity, end)
+      if (end) bar.append(Object.assign(end, { className: 'editor-toolbar-end' }))
       const update = () => {
         drawn.update(view.state, view.editable)
+        endDrawn?.update(view.state, view.editable)
         keys.refresh() // buttons turn on and off
       }
       update()
@@ -546,6 +554,7 @@ export function toolbar(controls: Record<string, ToolbarControl>, layout?: Toolb
         destroy() {
           focusBar = null
           drawn.destroy()
+          endDrawn?.destroy()
           overflow?.destroy()
           bar.remove()
         },
@@ -579,6 +588,7 @@ function drawControls(doc: Document, container: HTMLElement, names: string[], co
     separatorWanted = false
     const control = controls[name]
     const part = control.type === 'button' ? drawButton(doc, control, run) : drawDropdown(doc, control, run, apply)
+    part.element.dataset.command = name // for the app's tests and CSS, e.g. [data-command="bold"]
     if (control.type === 'dropdown' && control.split && previous) {
       joinSplit(doc, previous, part.element)
       previous = null
@@ -782,7 +792,7 @@ export function menuBar(menus: { label: string; items: string[] }[], controls: R
  * with the button, Escape, or a click outside. Without ResizeObserver (old browsers, tests) everything stays in the bar.
  * `wrapFrom`: from this bar width on, wrap onto more rows instead (Infinity = always one row).
  */
-function moreMenu(doc: Document, bar: HTMLElement, onLayout: () => void, wrapFrom: number): { destroy(): void } {
+function moreMenu(doc: Document, bar: HTMLElement, onLayout: () => void, wrapFrom: number, end?: HTMLElement): { destroy(): void } {
   const Observer = doc.defaultView?.ResizeObserver
   if (!Observer) return { destroy() {} }
   if (wrapFrom === Infinity) bar.classList.add('editor-toolbar-row')
@@ -833,21 +843,51 @@ function moreMenu(doc: Document, bar: HTMLElement, onLayout: () => void, wrapFro
   doc.addEventListener('mousedown', closeOnOutsideClick)
   const stopScrollWatch = closeOnScroll(panel, () => setOpen(false))
 
+  const isSeparator = (el: Element) => el.classList.contains('editor-separator')
+  /** The separators worth showing in a row of items: only between two controls (never at the ends, never doubled). */
+  const between = (row: HTMLElement[]) =>
+    row.filter((el, i) => !isSeparator(el) || (i > 0 && !isSeparator(row[i - 1]) && row.slice(i + 1).some((x) => !isSeparator(x)) && row.slice(0, i).some((x) => !isSeparator(x))))
+  /**
+   * What goes into ⋮ when the bar is too narrow (phones): menus first (heading, styles, font… big, used less), then
+   * buttons from the right, so Bold and Italic stay in view longest. Generic: by kind and place, never by feature name.
+   */
   const layout = () => {
     setOpen(false)
-    for (const item of items) bar.insertBefore(item, more)
+    for (const item of items) {
+      bar.insertBefore(item, more)
+      if (isSeparator(item)) item.hidden = false // hidden last time (no place in the panel)
+    }
     more.hidden = true
-    const wraps = bar.getBoundingClientRect().width >= wrapFrom
+    const box = bar.getBoundingClientRect()
+    const wraps = box.width >= wrapFrom
     bar.classList.toggle('editor-toolbar-row', !wraps)
     if (wraps) return
+    const css = getComputedStyle(bar)
     const right = (el: Element) => el.getBoundingClientRect().right
-    const edge = right(bar) - parseFloat(getComputedStyle(bar).paddingRight || '0')
+    const edge = box.right - parseFloat(css.paddingRight || '0') - (end ? end.getBoundingClientRect().width + 2 : 0)
     if (!items.length || right(items[items.length - 1]) <= edge) return
     more.hidden = false
     const limit = edge - more.getBoundingClientRect().width - 2
-    let first = items.findIndex((item) => right(item) > limit)
-    while (first > 0 && items[first - 1].classList.contains('editor-separator')) first--
-    panel.append(...items.slice(first))
+    const isMenu = (el: Element) => el.classList.contains('editor-dropdown')
+    const queue = items.filter((el) => !isSeparator(el)).reverse()
+    queue.sort((a, b) => Number(!isMenu(a)) - Number(!isMenu(b))) // stable: menus first, each kind right to left
+    const moved = new Set<HTMLElement>()
+    const lastRight = () => {
+      const shown = items.filter((el) => el.parentElement === bar)
+      return shown.length ? right(shown[shown.length - 1]) : 0
+    }
+    // Move one at a time and measure the real row (margins, fonts), until what stays fits
+    while (queue.length && lastRight() > limit) {
+      moved.add(queue.shift()!)
+      const stay = new Set(between(items.filter((el) => !moved.has(el)))) // separators only between kept controls
+      for (const el of items) if (!stay.has(el)) panel.append(el)
+    }
+    const inPanel = between(items.filter((el) => el.parentElement === panel))
+    for (const el of items) {
+      if (el.parentElement !== panel) continue
+      panel.append(el) // the panel in the bar's order
+      if (isSeparator(el)) el.hidden = !inPanel.includes(el) // a separator with no place on either side
+    }
   }
   const relayout = () => {
     layout()

@@ -12,11 +12,13 @@
       <nav class="nav">
         <a class="brand" href="#"><img class="logo" src="./logo.svg" alt="" />RIXEditor</a>
         <span class="grow"></span>
-        <span class="nav-links">
+        <span class="nav-links" id="nav-links" popover>
           <a href="#build">Build</a>
           <a href="https://github.com/Rorix-Internal-Apps/RIXEditor/blob/main/docs/GUIDE.md">Docs</a>
           <a href="https://github.com/Rorix-Internal-Apps/RIXEditor">GitHub</a>
         </span>
+        <!-- phones: the links open from this menu (the browser's popover: tap outside or Escape closes it) -->
+        <button class="btn nav-menu" type="button" popovertarget="nav-links" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
         <button class="btn theme-toggle" id="site-theme" type="button" aria-label="Dark mode" aria-pressed="false">
           <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>
           <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>
@@ -26,7 +28,7 @@
 
       <header class="hero">
         <h1>Rich text editing, <span>zero bloat.</span></h1>
-        <p>Framework-free. Works everywhere. From 84 kB, everything included.</p>
+        <p>Framework-free. Works everywhere. From 86 kB.</p>
         <button class="install" id="install" type="button"><code>npm i @rorix/rixeditor</code><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" /><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" /></svg></button>
       </header>
 
@@ -42,16 +44,24 @@
 
         <div class="builder card">
           <div class="picker">
-            <div class="picker-head">
-            <div class="row">
-              <span class="label">Import</span>
-              <div class="seg" id="mode"><button type="button" data-value="full" aria-pressed="false">Everything</button><button type="button" data-value="core" aria-pressed="true">/core + pick</button></div>
-              <span class="label">Editor theme</span>
-              <div class="seg" id="theme"><button type="button" data-value="" aria-pressed="true">Page</button><button type="button" data-value="light" aria-pressed="false">Light</button><button type="button" data-value="dark" aria-pressed="false">Dark</button><button type="button" data-value="auto" aria-pressed="false">System</button></div>
+            <!-- Features (what's in the editor) | Options (how it looks and behaves) -->
+            <div class="tabs picker-tabs" role="tablist" aria-label="Build" id="picker-tabs">
+              <button type="button" role="tab" aria-selected="true" data-pane="features">Features</button>
+              <button type="button" role="tab" aria-selected="false" data-pane="options">Options</button>
             </div>
-            <div class="search-box"><input class="search" id="search" type="search" placeholder="Search features…" aria-label="Search features" /></div>
+            <div class="pane" id="pane-features" role="tabpanel" aria-label="Features">
+              <div class="picker-head">
+                <div class="row">
+                  <span class="label">Import</span>
+                  <div class="seg" id="mode"><button type="button" data-value="full" aria-pressed="false">Everything</button><button type="button" data-value="core" aria-pressed="true">/core + pick</button></div>
+                </div>
+                <div class="search-box"><input class="search" id="search" type="search" placeholder="Search features…" aria-label="Search features" /></div>
+              </div>
+              <div class="groups" id="groups"></div>
             </div>
-            <div class="groups" id="groups"></div>
+            <div class="pane" id="pane-options" role="tabpanel" aria-label="Options" hidden>
+              <div class="groups" id="option-groups"></div>
+            </div>
           </div>
 
           <div class="output">
@@ -68,9 +78,26 @@
           </div>
         </div>
       </section>
+
+      <section class="chat" id="chat">
+        <h2>Your box, your buttons</h2>
+        <p class="muted">Put the editor inside any box in your app, with your own buttons: comments, chat, notes, forms. Three ways; pick the one that fits. Type, then press Enter or the button.</p>
+        <div class="chat-panel card">
+          <div class="tabs chat-tabs" role="tablist" aria-label="Layouts" id="chat-tabs"></div>
+          <div class="chat-body" role="tabpanel" aria-label="Live example and its code">
+            <div class="chat-live" id="chat-boxes"></div>
+            <div class="code-box chat-code-box">
+              <button class="copy" id="chat-copy" type="button" aria-label="Copy code"><svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2" /><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" /></svg>Copy</button>
+              <div class="tabs chat-code-tabs" role="tablist" aria-label="Code" id="chat-code-tabs"></div>
+              <pre class="code" id="chat-code"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
       <footer class="muted">MIT · Made by Rorix Technologies</footer>
     </div>
     <div class="sr-only" id="announce" aria-live="polite"></div>
     <script type="module" src="./site.js"></script>
+    <script type="module" src="./chat.js"></script>
   </body>
 </html>

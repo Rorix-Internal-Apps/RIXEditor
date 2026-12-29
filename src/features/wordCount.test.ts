@@ -22,4 +22,16 @@ describe('word count (opt-in)', () => {
     editor.destroy()
     expect(footer(el)).toBeNull()
   })
+
+  it('with a limit counter: each figure shows once', () => {
+    const shown = (limit: object) => {
+      const el = document.createElement('div')
+      createEditor(el, { features: { wordCount: true }, limit, content: '<p>One two</p>' })
+      return [...el.querySelectorAll<HTMLElement>('.editor-footer > :not([hidden])')].map((part) => part.textContent).join(' · ')
+    }
+    expect(shown({ words: 100 })).toBe('2 / 100 words · 7 characters')
+    expect(shown({ characters: 50 })).toBe('7 / 50 characters · 2 words')
+    expect(shown({ words: 100, characters: 50 })).toBe('7 / 50 characters · 2 / 100 words')
+    expect(shown({ words: 100, counter: false })).toBe('2 words · 7 characters')
+  })
 })

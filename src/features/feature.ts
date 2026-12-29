@@ -1,10 +1,11 @@
-import type { MarkSpec, NodeSpec, Schema } from 'prosemirror-model'
+import type { MarkSpec, Node as ProseMirrorNode, NodeSpec, Schema } from 'prosemirror-model'
 import type { Command, EditorState, Plugin } from 'prosemirror-state'
 
 /** An icon button, e.g. Bold. */
 export interface ToolbarButton {
   type: 'button'
-  icon: string
+  /** Our own SVG (an HTML string, constants only), or an app's node (a custom button: copied, never parsed). */
+  icon: string | Node
   /** Tooltip and aria-label, e.g. 'Bold (Ctrl/Cmd+B)'. */
   title: string
   /** A short word shown next to the icon, e.g. 'AI' (set as text). Without it the button is icon-only. */
@@ -16,6 +17,8 @@ export interface ToolbarButton {
   readOnly?: boolean
   /** Stays usable while the text is hidden by another view (e.g. source view): the Source and Fullscreen buttons. */
   whileTextHidden?: boolean
+  /** Drawn at the right end of the toolbar and never moved into the ⋮ menu (an app's Send button). */
+  end?: boolean
 }
 
 export interface DropdownOption {
@@ -149,6 +152,23 @@ export interface Feature<S = true> {
   plugins?: (schema: Schema, settings: S, controls: Record<string, ToolbarControl>) => Plugin[]
   /** Toolbar controls by toolbar name (the names in `ToolbarItem`). */
   toolbar?: (schema: Schema, settings: S) => Record<string, ToolbarControl>
+  /**
+   * Text formats this feature reads and writes, by name (e.g. 'markdown': `setContent(text, { format })`, `getMarkdown()`).
+   * `parse` gets text from outside: the editor checks the result (`doc.check()`).
+   */
+  formats?: (schema: Schema, settings: S) => Record<string, TextFormat>
+  /**
+   * Options for loading a text format, by option name (e.g. `mentions`: `setContent(text, { format, mentions })`,
+   * `contentToDOM`): each gets the parsed document and the app's value, and returns the document to load (checked after).
+   */
+  loadOptions?: (schema: Schema, settings: S) => Record<string, (doc: ProseMirrorNode, value: unknown) => ProseMirrorNode>
+}
+
+/** A text format besides JSON and HTML (see `Feature.formats`). */
+export interface TextFormat {
+  /** `page`: the document to build elements in (the browser's, or a server DOM's). */
+  parse: (text: string, page: Document) => ProseMirrorNode
+  serialize: (doc: ProseMirrorNode) => string
 }
 
 /** A feature that is on in one editor, with its settings. (`any`: each feature has its own settings type.) */

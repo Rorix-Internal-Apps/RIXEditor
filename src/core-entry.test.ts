@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createEditor, contentToHTML } from './core-entry.js'
+import { createEditor, contentToDOM, contentToHTML, htmlToContent, repairContent } from './core-entry.js'
 import * as optional from './features-entry.js'
 import { createEditor as createFullEditor } from './index.js'
 import { allFeatures } from './features/index.js'
@@ -97,6 +97,27 @@ describe('@rorix/rixeditor/core (basics + use)', () => {
     expect(contentToHTML({ version: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] } })).toBe('<p>hi</p>')
     expect(contentToHTML(TABLE, { use: [table] })).toContain('cell')
     expect(() => contentToHTML(TABLE)).toThrow()
+  })
+
+  it('contentToDOM takes the same use and gives the same elements', () => {
+    const box = document.createElement('div')
+    box.append(contentToDOM(TABLE, { use: [table] }))
+    expect(box.innerHTML).toBe(contentToHTML(TABLE, { use: [table] }))
+    expect(() => contentToDOM(TABLE)).toThrow()
+  })
+
+  it('htmlToContent keeps what the same use supports', () => {
+    const html = '<table><tr><td>cell</td></tr></table>'
+    expect(JSON.stringify(htmlToContent(html))).not.toContain('"table"')
+    expect(JSON.stringify(htmlToContent(html, { use: [table] }))).toContain('"table"')
+    expect(JSON.stringify(htmlToContent(html, { use: [table], features: { table: false } }))).not.toContain('"table"')
+  })
+
+  it('repairContent: with the same use, a table loads as it is; without table its text is kept', () => {
+    expect(repairContent(TABLE as never, { use: [table] }).dropped).toEqual([]) // loads as it is (defaults filled in)
+    const { content, dropped } = repairContent(TABLE as never)
+    expect(createEditor(document.createElement('div'), { content }).getText()).toBe('cell')
+    expect(dropped).toContain('table')
   })
 })
 

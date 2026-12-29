@@ -1,5 +1,5 @@
 import type { Features } from './config.js'
-import { createEditorWith, contentToHTMLWith, type Editor, type EditorOptions } from './editor.js'
+import { createEditorWith, contentToDOMWith, contentToHTMLWith, htmlToContentWith, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
 import type { Content } from './content.js'
 import { basicFeatures } from './features/basics.js'
 import type { Feature } from './features/feature.js'
@@ -12,9 +12,10 @@ import { FEATURE_ORDER } from './features/order.js'
 export { CONTENT_VERSION, type Content, type DocJSON } from './content.js'
 export type { Features, HeadingLevel, ToolbarItem, StyleOption, TemplateOption, ColorOption, ColorConfig, CodeLanguage, BulletListStyle, NumberedListStyle, NewTabMode, CharacterGroup, EmojiGroup, UploadAdapter, VideoProvider, MentionItem, Mention, MentionTrigger, MentionsConfig, FileInfo, FileOptions } from './config.js'
 export type { Limit } from './features/limit.js'
+export type { SubmitOptions } from './features/submit.js'
 export type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.js'
 export type { AIConfig, AIAction, AIRequest, AIAnswer, AIRun, AIEvent, AIMessages, AIFormat } from './features/ai.js'
-export type { Editor } from './editor.js'
+export type { CustomButton, Editor, LoadOptions, Repaired, ShowOptions } from './editor.js'
 /** A feature from @rorix/rixeditor/features, for `use`. */
 export type { Feature } from './features/feature.js'
 
@@ -45,6 +46,38 @@ export function createEditor(element: HTMLElement, options: CoreEditorOptions = 
 
 /**
  * Saved JSON → clean HTML, without creating an editor. Pass the same `use` as the editor that saved it, so its
- * blocks and styles are read (`contentToHTML(content, { use: [table] })`). Browser only (needs `document`).
+ * blocks and styles are read (`contentToHTML(content, { use: [table] })`). An HTML string is cleaned like
+ * `setContent(html)`; `{ format: 'markdown' }` reads Markdown (with `use: [markdown]`; `mentions` too, as `setContent`).
+ * `features` leaves out what the editor has off (`{ heading: false }`: `# Title` stays text). Browser only (needs `document`).
  */
-export const contentToHTML = (content: Content, { use }: { use?: CoreEditorOptions['use'] } = {}): string => contentToHTMLWith(content, load(use).available)
+export function contentToHTML(content: Content | string, { use, features, ...options }: ShowOptions & { use?: CoreEditorOptions['use'] } = {}): string {
+  const loaded = load(use, features)
+  return contentToHTMLWith(content, loaded.available, { ...options, features: features && loaded.values })
+}
+
+/**
+ * Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
+ * page with a strict CSP: `messageBox.replaceChildren(contentToDOM(saved, { use }))`. Put `editor-content` on that box
+ * for the editor's look. Same elements as `contentToHTML`, same `use`. Throws on invalid JSON; an HTML string is
+ * cleaned like `setContent(html)`; `{ format: 'markdown', use: [markdown] }` reads a Markdown message (`mentions` too).
+ * `features` leaves out what the editor has off (`{ heading: false }`). Browser only.
+ */
+export function contentToDOM(content: Content | string, { use, features, ...options }: ShowOptions & { use?: CoreEditorOptions['use'] } = {}): DocumentFragment {
+  const loaded = load(use, features)
+  return contentToDOMWith(content, loaded.available, { ...options, features: features && loaded.values })
+}
+
+/**
+ * HTML → saved JSON without an editor, cleaned like `setContent(html)`. Pass your editor's `use` and `features`:
+ * only what they support is kept, so the JSON loads in that editor. Browser only.
+ */
+export function htmlToContent(html: string, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Content {
+  const { available, values } = load(use, features)
+  return htmlToContentWith(html, values, available)
+}
+
+/** Saved JSON that doesn't load any more → what can be kept, for an editor with this `use` and `features`, plus what was dropped. */
+export function repairContent(content: Content, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Repaired {
+  const { available, values } = load(use, features)
+  return repairContentWith(content, values, available)
+}

@@ -112,7 +112,7 @@ export class MediaBox {
 
   render(width: number | null) {
     const { align } = this.getNode().attrs
-    this.dom.setAttribute('style', boxStyle(width, align))
+    this.dom.style.cssText = boxStyle(width, align) // CSSOM, not a style attribute: works under a strict CSP
     this.dom.dataset.align = align ?? 'center'
     this.dom.classList.toggle('editor-media-sized', !!width)
   }

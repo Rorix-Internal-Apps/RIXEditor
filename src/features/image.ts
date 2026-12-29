@@ -7,6 +7,7 @@ import { addFiles, startUpload, uploadPlugin, type UploadAdapter } from '../core
 import { boxAt, boxAttrs, boxControls, boxStyle, isWidth, MediaBox, readBox, setBox } from '../core/media.js'
 import { contextToolbar } from '../core/toolbar.js'
 import * as icons from '../icons.js'
+import { serializing } from '../content.js'
 import type { Feature } from './feature.js'
 
 // The upload function and its progress box are shared with the file feature (core/upload.ts).
@@ -241,14 +242,16 @@ export const image: Feature<ImageSettings> = {
         { tag: 'img[src]', getAttrs: (dom) => readImage(dom as HTMLElement, dom as HTMLElement) },
       ],
       // <figure style="width; float"><img src alt><figcaption>…</figcaption></figure>
+      // Built by hand (an array can't hold the caption hole next to the <img>), in the document being serialized (a server DOM too)
       toDOM(node) {
-        const figure = document.createElement('figure')
+        const page = serializing.page ?? document
+        const figure = page.createElement('figure')
         const style = boxStyle(node.attrs.width, node.attrs.align)
-        if (style) figure.setAttribute('style', style)
-        const img = document.createElement('img')
+        if (style) figure.style.cssText = style // CSSOM: a style attribute set from code is blocked by a strict CSP
+        const img = page.createElement('img')
         img.setAttribute('src', node.attrs.src)
         img.setAttribute('alt', node.attrs.alt)
-        if (node.attrs.width) img.setAttribute('style', 'width: 100%')
+        if (node.attrs.width) img.style.width = '100%'
         figure.append(img)
         return { dom: figure, contentDOM: figure }
       },

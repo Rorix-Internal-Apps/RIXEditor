@@ -11,9 +11,11 @@ import { removeFormat } from './removeFormat.js'
 import { blockquote } from './blockquote.js'
 import { callout } from './callout.js'
 import { codeBlock } from './codeBlock.js'
+import { submit } from './submit.js'
 import { horizontalLine } from './horizontalLine.js'
 import { markdownShortcuts } from './markdownShortcuts.js'
 import { smartTyping } from './smartTyping.js'
+import { markdown } from './markdown.js'
 import { slashMenu } from './slashMenu.js'
 import { mentions } from './mentions.js'
 import { ai } from './ai.js'
@@ -72,11 +74,13 @@ export const allFeatures: Feature<any>[] = inOrder([
   removeFormat,
   markdownShortcuts,
   smartTyping,
+  markdown,
   slashMenu,
   mentions,
   ai,
   image,
   codeBlock,
+  submit,
   listStyles,
   checklist,
   table,

@@ -5,6 +5,7 @@ import { closeHistory } from 'prosemirror-history'
 import { Bubble } from '../core/bubble.js'
 import { textHidden } from '../core/helpers.js'
 import { markdownToDOM } from '../core/markdown.js'
+import { readStyles } from '../content.js'
 import * as icons from '../icons.js'
 import type { Feature, ToolbarControl } from './feature.js'
 
@@ -277,7 +278,7 @@ function aiPlugin(schema: Schema, s: Settings): Plugin {
   /** The answer as DOM for the schema parser (Markdown and text built with textContent; HTML in an inert document). */
   const answerDOM = (answer: string): HTMLElement => {
     if (s.format === 'markdown') return markdownToDOM(answer, document)
-    if (s.format === 'html') return new DOMParser().parseFromString(answer, 'text/html').body
+    if (s.format === 'html') return readStyles(new DOMParser().parseFromString(answer, 'text/html').body) // styles under a strict CSP too
     const box = document.createElement('div')
     for (const para of answer.split(/\n{2,}/)) {
       const p = box.appendChild(document.createElement('p'))

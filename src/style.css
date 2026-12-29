@@ -28,6 +28,10 @@
   --re-accent-text: var(--re-color-accent-text, light-dark(#1a3fa8, #b9c8ff));
   --re-accent-soft: var(--re-color-accent-soft, light-dark(#dde6ff, #2d3a63));
   --re-accent-border: var(--re-color-accent-border, light-dark(#8898cc, #5b6fb0));
+  /* The text box while it has focus: its border and the glow around it. Setting the ring to none drops the glow (keep some
+     sign of focus for keyboard users, e.g. the border, or your own box's :focus-within) */
+  --re-focus-border: var(--re-accent-border);
+  --re-focus-ring: 0 0 0 2px var(--re-accent-soft);
   --re-primary: var(--re-color-primary, light-dark(#2f55d4, #3d5fd6));
   --re-primary-hover: var(--re-color-primary-hover, light-dark(#2446b8, #4b6ce0));
   --re-on-primary: #fff;
@@ -118,6 +122,9 @@
 .editor-toolbar-row { flex-wrap: nowrap; }
 .editor-toolbar-row > * { flex: none; }
 .editor-more { position: relative; margin-left: auto; }
+/* The app's own end buttons (Send): always at the right end, after ⋮ */
+.editor-toolbar-end { display: flex; flex: none; align-items: center; gap: 2px; margin-left: auto; }
+.editor-more:not([hidden]) + .editor-toolbar-end { margin-left: 0; }
 .editor-more-panel {
   position: absolute;
   top: calc(100% + 4px);
@@ -379,8 +386,13 @@
   color: var(--re-text);
 }
 .editor-toolbar + .ProseMirror.editor-content { border-radius: 0 0 var(--re-radius) var(--re-radius); }
+/* Toolbar under the text (toolbar: { position: 'bottom' }): it comes after the text, so the box's corners flip */
+.ProseMirror.editor-content ~ .editor-toolbar { border-top: 0; border-bottom: 1px solid var(--re-border); border-radius: 0 0 var(--re-radius) var(--re-radius); }
+.editor-root:has(> .ProseMirror ~ .editor-toolbar) > .ProseMirror.editor-content { border-radius: var(--re-radius) var(--re-radius) 0 0; }
+.editor-menubar + .ProseMirror.editor-content { border-top-left-radius: 0; border-top-right-radius: 0; }
+.editor-root:has(> .editor-footer) > .ProseMirror ~ .editor-toolbar { border-radius: 0; }
 /* A soft focus ring instead of the browser's thick outline (still clearly visible for keyboard users). */
-.ProseMirror.editor-content:focus { border-color: var(--re-accent-border); box-shadow: 0 0 0 2px var(--re-accent-soft); }
+.ProseMirror.editor-content:focus { border-color: var(--re-focus-border); box-shadow: var(--re-focus-ring); }
 
 /*
  * Content spacing. Also works on read-only pages: wrap getHTML() / contentToHTML() output in
@@ -394,6 +406,16 @@
 .editor-content h4,
 .editor-content h5,
 .editor-content h6 { margin: 1em 0 0.5em; line-height: 1.25; }
+/* Heading look: the browser's default sizes. `:where()` makes these as strong as one class: stronger than an app's
+   bare `h2 { … }` (so headings keep their size), as strong as an app class like `.subtitle` (a Styles option), which
+   wins when the app's CSS loads after this file, the normal order. */
+.editor-content :where(h1, h2, h3, h4, h5, h6) { font-weight: 700; }
+.editor-content :where(h1) { font-size: 2em; }
+.editor-content :where(h2) { font-size: 1.5em; }
+.editor-content :where(h3) { font-size: 1.17em; }
+.editor-content :where(h4) { font-size: 1em; }
+.editor-content :where(h5) { font-size: 0.83em; }
+.editor-content :where(h6) { font-size: 0.67em; }
 .editor-content ul,
 .editor-content ol { margin: 0 0 0.75em; padding-left: 1.5em; }
 .editor-content li { margin: 0.15em 0; }
@@ -979,3 +1001,14 @@ html.editor-fullscreen-page { overflow: hidden; }
 }
 .editor-tooltip[hidden] { display: none; }
 .editor-tooltip-key { margin-left: 8px; color: var(--re-tooltip-key); white-space: nowrap; }
+
+/*
+ * No frame (frame: false): no border, corners, background or focus ring of the editor's own, so it sits inside the
+ * app's box (a chat box with the app's buttons under the text). The app's box shows focus with :focus-within.
+ */
+.editor-no-frame > :is(.editor-menubar, .editor-toolbar, .ProseMirror.editor-content, .editor-find, .editor-source-text, .editor-footer) {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.editor-no-frame > .ProseMirror.editor-content:focus { box-shadow: none; }

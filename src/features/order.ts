@@ -26,11 +26,13 @@ export const FEATURE_ORDER = [
   'heading',
   'markdownShortcuts', // before image, code block and lists: Enter after ``` makes a code block; Backspace undoes a shortcut
   'smartTyping',
+  'markdown', // no keys: getMarkdown() / setContent(text, { format: 'markdown' })
   'slashMenu', // its keys (↑ ↓ Enter Escape while open) come before every keymap: plugins run first
   'mentions', // the same while its list is open
   'ai', // Escape closes its panel
   'image', // before code block and lists: Enter in a caption leaves it
   'codeBlock', // before lists: Enter in a code block inside a list item adds a line
+  'submit', // after code block (Enter adds a line there), before lists (Enter sends from a list item too)
   'lists',
   'listStyles',
   'checklist',

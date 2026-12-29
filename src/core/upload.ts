@@ -18,15 +18,17 @@ interface Uploads {
 
 const ownerOf = (state: EditorState, file: File) => state.plugins.find((p) => (p.spec as Partial<Uploads>).accepts?.(file))?.spec as Uploads | undefined
 
-/** Gives each file to the feature that takes it (pictures → image, other files → file). False when none took any. */
-export function addFiles(view: EditorView, files: File[], pos: number): boolean {
-  let taken = false
-  for (const file of files) {
+/** Gives each file to the feature that takes it (pictures → image, other files → file). Returns the files none took. */
+export function addFiles(view: EditorView, files: File[], pos: number): File[] {
+  return files.filter((file) => {
     const owner = ownerOf(view.state, file)
-    if (owner) (owner.add(view, file, pos), (taken = true))
-  }
-  return taken
+    owner?.add(view, file, pos)
+    return !owner
+  })
 }
+
+/** The app's `onFiles` listeners: they get the pasted or dropped files no feature took. */
+export type FilesListener = (files: File[], how: 'paste' | 'drop') => void
 
 /** A box in the text at `pos` (text only, never HTML): an upload with its progress bar, or a message with ×. */
 function box(view: EditorView, key: PluginKey<DecorationSet>, pos: number, text: string) {
@@ -100,17 +102,13 @@ const boxes = (key: PluginKey<DecorationSet>): Pick<PluginSpec<DecorationSet>, '
   },
 })
 
-/**
- * A feature's upload boxes, and pasted files: each goes to the first feature that `accepts` it; pasted files nobody
- * takes fall back to the clipboard's text (Word also puts a picture of the text there). Drops: `fileDrop`.
- */
+/** A feature's upload boxes; its `accepts` / `add` take pasted, dropped and picked files (`fileDrop`, `addFiles`). */
 export function uploadPlugin(key: PluginKey<DecorationSet>, uploads: Uploads) {
   return new Plugin<DecorationSet>({
     ...boxes(key),
     ...uploads,
     props: {
       decorations: (state) => key.getState(state),
-      handlePaste: (view, event) => addFiles(view, [...(event.clipboardData?.files ?? [])], view.state.selection.from),
     },
   })
 }
@@ -119,15 +117,29 @@ const dropKey = new PluginKey<DecorationSet>('fileDrop')
 const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files')
 
 /**
- * Dropped files (core, always on): each goes to the first feature that `accepts` it; any other gets "isn't allowed"
- * in the text (× closes it). The browser never opens a file dropped anywhere on the editor (it would leave the page
- * and lose the text): over the toolbar or a read-only text the pointer shows "not allowed" and the drop does nothing.
+ * Pasted and dropped files (core, always on): each goes to the first feature that `accepts` it; the rest go to the
+ * app's `onFiles` listeners, else a dropped one gets "isn't allowed" in the text (× closes it) and a paste falls back
+ * to the clipboard's text. A paste with HTML and text (Word, Excel and Google Docs add a picture of the copied text)
+ * is text: its files no feature took are left out. The browser never opens a file dropped anywhere on the editor (it
+ * would leave the page and lose the text): over the toolbar or a read-only text the pointer shows "not allowed" and
+ * the drop does nothing.
  */
-export function fileDrop(): Plugin {
+export function fileDrop(app: Set<FilesListener>): Plugin {
   return new Plugin<DecorationSet>({
     ...boxes(dropKey),
     props: {
       decorations: (state) => dropKey.getState(state),
+      handlePaste(view, event) {
+        const data = event.clipboardData
+        const files = [...(data?.files ?? [])]
+        if (!files.length) return false
+        const rest = addFiles(view, files, view.state.selection.from)
+        if (rest.length && app.size && !(data!.types.includes('text/html') && data!.getData('text/plain').trim())) {
+          app.forEach((listener) => listener(rest, 'paste'))
+          return true
+        }
+        return rest.length < files.length
+      },
       handleDOMEvents: {
         // Here, not in handleDrop: ProseMirror skips that when it finds no position under the pointer (e.g. the padding)
         drop(view, event) {
@@ -136,11 +148,9 @@ export function fileDrop(): Plugin {
           event.preventDefault()
           if (!view.editable) return true
           const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from
-          for (const file of files) {
-            const owner = ownerOf(view.state, file)
-            if (owner) owner.add(view, file, pos)
-            else uploadMessage(view, dropKey, pos, `Can't add ${file.name}: this file type isn't allowed`)
-          }
+          const rest = addFiles(view, files, pos)
+          if (app.size) rest.length && app.forEach((listener) => listener(rest, 'drop'))
+          else for (const file of rest) uploadMessage(view, dropKey, pos, `Can't add ${file.name}: this file type isn't allowed`)
           return true
         },
       },

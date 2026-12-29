@@ -117,10 +117,10 @@ describe('limit: counter', () => {
     expect(counter()!.querySelector('[aria-live="polite"]')!.textContent).toBe('Character limit reached')
   })
 
-  it('shares the footer with the word count', () => {
+  it('shares the footer with the word count, which leaves out the words the counter shows', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { content: '<p>one two</p>', features: { wordCount: true }, limit: { words: 10 } })
-    expect(el.querySelector('.editor-footer')!.textContent).toBe('2 / 10 words2 words · 7 characters')
+    expect(el.querySelector('.editor-footer')!.textContent).toBe('2 / 10 words7 characters') // parts are joined with a CSS ·
     editor.destroy()
     expect(el.querySelector('.editor-footer')).toBeNull()
   })

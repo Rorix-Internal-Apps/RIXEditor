@@ -27,9 +27,10 @@ function printDocument(view: EditorView) {
   doc.head.append(...sheets)
   // Our page number at the bottom centre ("1 / 3"). Page margin boxes: Chrome and Edge (131+), which then leave out
   // their own date / title / address; other browsers skip this and keep theirs (the print window turns them off).
-  const pages = doc.createElement('style')
-  pages.textContent = '@page { margin: 16mm 14mm; @bottom-center { content: counter(page) " / " counter(pages); font: 10px system-ui, sans-serif; color: #555; } }'
-  doc.head.append(pages)
+  // A constructed sheet, not a <style> element: a strict CSP (style-src without 'unsafe-inline') blocks those.
+  const pages = new (win as Window & typeof globalThis).CSSStyleSheet() // the frame's own
+  pages.replaceSync('@page { margin: 16mm 14mm; @bottom-center { content: counter(page) " / " counter(pages); font: 10px system-ui, sans-serif; color: #555; } }')
+  doc.adoptedStyleSheets = [pages]
   const content = docToDOM(view.state.doc)
   content.className = 'editor-content'
   content.dataset.theme = 'light'

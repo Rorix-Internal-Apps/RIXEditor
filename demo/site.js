@@ -20,7 +20,7 @@ const GROUPS = {
   Blocks: [['blockquote', 'Quote'], ['callout', 'Callout'], ['codeBlock', 'Code block'], ['horizontalLine', 'Line'], ['checklist', 'Checklist'], ['listStyles', 'List styles'], ['alignment', 'Alignment'], ['lineHeight', 'Line height'], ['indent', 'Indent'], ['columns', 'Columns']],
   Insert: [['link', 'Link'], ['autoLink', 'Auto-link'], ['linkPreview', 'Link preview'], ['bookmark', 'Bookmark'], ['table', 'Table'], ['image', 'Image'], ['video', 'Video'], ['file', 'Files'], ['specialCharacters', 'Symbols'], ['emoji', 'Emoji'], ['mentions', 'Mentions'], ['templates', 'Templates'], ['styles', 'Styles']],
   Typing: [['markdownShortcuts', 'Markdown shortcuts'], ['smartTyping', 'Smart typing'], ['slashMenu', 'Slash menu'], ['dragHandle', 'Drag handle'], ['pasteFromOffice', 'Paste from Word'], ['spellCheck', 'Spell check'], ['placeholder', 'Placeholder']],
-  Tools: [['ai', 'AI assistant'], ['findReplace', 'Find & replace'], ['formatPainter', 'Format painter'], ['sourceView', 'Source view'], ['fullscreen', 'Fullscreen'], ['print', 'Print'], ['menuBar', 'Menu bar'], ['wordCount', 'Word count'], ['shortcutHelp', 'Shortcuts help']],
+  Tools: [['ai', 'AI assistant'], ['findReplace', 'Find & replace'], ['formatPainter', 'Format painter'], ['sourceView', 'Source view'], ['fullscreen', 'Fullscreen'], ['print', 'Print'], ['menuBar', 'Menu bar'], ['wordCount', 'Word count'], ['shortcutHelp', 'Shortcuts help'], ['markdown', 'Markdown in / out']],
 }
 const ALL = Object.values(GROUPS).flat().map(([name]) => name)
 
@@ -63,6 +63,9 @@ const HELPERS = {
   templates: ['// myTemplates: [{ title, description, content }]', "const myTemplates = [{ title: 'Meeting notes', description: 'Agenda and actions', content: '<h2>Meeting notes</h2><p></p>' }]"],
 }
 
+// Enter sends (the submit feature): the same note / stand-in as HELPERS
+const SEND = ['// send(): post editor.getContent() to your server, then editor.setContent(\'\') to empty the box', "const send = () => { console.log(editor.getContent()); editor.setContent('') } // replace with your send"]
+
 // Presets: the lists /features exports (named like their export), plus "nothing extra" and "everything"
 const names = (list) => list.map((f) => f.name)
 const PRESETS = [
@@ -75,11 +78,13 @@ const sum = (list) => list.reduce((total, n) => total + (SIZES.extra[n] ?? 0), 0
 /** What /core downloads: a preset measured as a whole, plus what each other feature adds (shared code can make the real
  * total a little lower), never more than /core with every feature. */
 const coreSize = (preset, rest) => Math.min(SIZES.presets.all, (preset ? SIZES.presets[preset] : SIZES.basics) + sum(rest))
+/** Features switched on by an option (not a chip): /core imports them, unless the preset is `all`. */
+const optionUse = (preset) => (preset?.id === 'all' ? [] : [...(state.limit ? ['limit'] : []), ...(state.enter ? ['submit'] : [])])
 /** Everything: the full import (shortest code, and smaller than /core with every feature). Fewer: /core + pick (smaller). */
 const modeFor = (preset) => (preset.id === 'everything' ? 'full' : 'core')
 
 // ----- State: everything on and the toolbar wrapped, so a first visit shows every feature -----
-const DEFAULT_OPTIONS = { toolbar: 'wrap', limit: '', paste: '', readOnly: false } // a preset click goes back to these
+const DEFAULT_OPTIONS = { toolbar: 'wrap', frame: '', ring: '', headings: '', limit: '', paste: '', enter: '', readOnly: false } // a preset click goes back to these
 const state = {
   mode: 'full', // 'full' | 'core': a preset picks the better one (modeFor), the Import switch can change it
   theme: '', // '' (follow the page) | 'light' | 'dark' | 'auto'
@@ -115,12 +120,16 @@ function options(forCode, mode = state.mode) {
   const result = {}
   if (mode === 'core') {
     const { preset, rest } = useList()
-    const use = [...(preset ? [preset.id] : []), ...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])]
+    const use = [...(preset ? [preset.id] : []), ...rest, ...optionUse(preset)]
     if (use.length) result.use = forCode ? { code: '[' + use.join(', ') + ']' } : use.map((n) => F[n])
   }
+  if (state.headings === 'all' && !state.off.has('heading')) features.heading = { levels: [1, 2, 3, 4, 5, 6] } // default: H1–H3
+  if (state.enter) features.submit = forCode ? { code: '{ onSubmit: send }' } : { onSubmit: () => (editor.setContent(''), (typed = true), true) } // the demo 'sends' by emptying the box
   if (Object.keys(features).length) result.features = features
   if (state.toolbar === 'off') result.toolbar = false
   if (state.toolbar === 'wrap') result.toolbar = { wrap: true }
+  if (state.toolbar === 'bottom') result.toolbar = { position: 'bottom' }
+  if (state.frame === 'no') result.frame = false
   if (state.theme) result.theme = state.theme
   if (state.paste) result.paste = { plainText: true }
   if (state.limit === 'chars') result.limit = { characters: 280 }
@@ -130,7 +139,7 @@ function options(forCode, mode = state.mode) {
 
 /** An options object as source code (values marked { code } are written as they are). */
 function source(value, indent = '') {
-  if (value && typeof value === 'object' && 'code' in value) return value.code
+  if (value && typeof value === 'object' && typeof value.code === 'string' && Object.keys(value).length === 1) return value.code // not features: { code: true }
   if (Array.isArray(value)) return '[' + value.map((v) => source(v, indent)).join(', ') + ']'
   if (value && typeof value === 'object') {
     const inner = indent + '  '
@@ -200,7 +209,7 @@ function build() {
 // ----- Size -----
 function showSize() {
   const { preset, rest } = useList()
-  const total = state.mode === 'full' ? SIZES.full : coreSize(preset?.id, [...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])])
+  const total = state.mode === 'full' ? SIZES.full : coreSize(preset?.id, [...rest, ...optionUse(preset)])
   $('size').textContent = '≈ ' + kb(total)
   $('size-bar').style.width = Math.min(100, (total / SIZES.full) * 100) + '%'
   $('size-note').textContent = state.mode === 'full' ? 'ProseMirror included · always every feature' : 'ProseMirror included'
@@ -212,13 +221,13 @@ function showCode() {
   const core = state.mode === 'core'
   const entry = core ? '@rorix/rixeditor/core' : '@rorix/rixeditor'
   const { preset, rest } = useList()
-  const imported = core ? [...(preset ? [preset.id] : []), ...rest, ...(state.limit && preset?.id !== 'all' ? ['limit'] : [])] : []
+  const imported = core ? [...(preset ? [preset.id] : []), ...rest, ...optionUse(preset)] : []
   const featureImport = imported.length ? `import { ${imported.join(', ')} } from '@rorix/rixeditor/features'\n` : ''
   const helpers = Object.keys(HELPERS).filter((n) => state.on.has(n))
   let code
   if (tab === 'code') {
-    const notes = helpers.map((n) => HELPERS[n][0]).join('\n')
-    code = `import '@rorix/rixeditor/style.css' // once in your app
+    const notes = [...helpers.map((n) => HELPERS[n][0]), ...(state.enter ? [SEND[0]] : [])].join('\n')
+    code = `import '@rorix/rixeditor/style.css' // once in your app${state.ring ? `\n// in your CSS (${state.ring === 'none' ? 'no focus look: your box shows focus' : 'no glow while typing'}):\n// #editor { ${FOCUS_CSS[state.ring]} }` : ''}
 import { createEditor } from '${entry}'
 ${featureImport}${notes ? '\n' + notes + '\n' : ''}
 // TypeScript: add ! after getElementById('editor') (it tells TS the element exists)
@@ -231,19 +240,19 @@ editor.onBlur(() => {
 })${state.readOnly ? '\neditor.setEditable(false)            // read-only' : ''}
 // later: editor.destroy()`
   } else if (tab === 'html') {
-    // One file, no build step: the full import from a CDN (every feature in one download)
-    const stand = helpers.map((n) => '      ' + HELPERS[n][1]).join('\n')
+    // One file, no build step: the browser build from a CDN (ProseMirror inside, every feature)
+    const stand = [...helpers.map((n) => HELPERS[n][1]), ...(state.enter ? [SEND[1]] : [])].map((line) => '      ' + line).join('\n')
     code = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/style.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/style.css" />${state.ring ? `\n    <style>#editor { ${FOCUS_CSS[state.ring]} }</style>` : ''}
   </head>
   <body>
     <div id="editor" aria-label="Message" style="height: 400px"></div>
 
     <script type="module">
-      import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/+esm'
+      import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/index.js'
 ${stand ? stand + '\n' : ''}
       const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true, 'full') }, '      ')})
 
@@ -253,7 +262,7 @@ ${stand ? stand + '\n' : ''}
 </html>`
   } else {
     code = editor
-      ? `// editor.getContent(): JSON, save this\n${JSON.stringify(editor.getContent(), null, 2)}\n\n// editor.getHTML(): HTML, for emails and previews\n${editor.getHTML()}\n\n// editor.getText(): plain text, for search and notifications\n${editor.getText()}`
+      ? `// editor.getContent(): JSON, save this\n${JSON.stringify(editor.getContent(), null, 2)}\n\n// editor.getHTML(): HTML, for emails and previews\n${editor.getHTML()}\n\n// editor.getText(): plain text, for search and notifications\n${editor.getText()}${state.on.has('markdown') ? `\n\n// editor.getMarkdown(): Markdown, e.g. for chat messages\n${editor.getMarkdown()}` : ''}`
       : '// The editor could not be created with these options.'
   }
   $('code').textContent = code // textContent: never HTML
@@ -298,17 +307,37 @@ function choice(label, key, values) {
   seg.dataset.key = key
   return el('div', { className: 'option' }, el('span', { textContent: label }), seg)
 }
-const options_ = group('Options',
-  choice('Toolbar', 'toolbar', [['default', 'One row'], ['wrap', 'Wrap'], ['off', 'None']]),
-  choice('Limit', 'limit', [['', 'None'], ['chars', '280 characters'], ['words', '50 words']]),
-  choice('Paste', 'paste', [['', 'Normal'], ['plain', 'Plain text']]),
-  choice('Read-only', 'readOnly', [['no', 'No'], ['yes', 'Yes']]))
-options_.classList.add('options')
 $('groups').append(
   group('Basics · on by default', el('div', { className: 'chips' }, ...BASICS.map(([n, l]) => chip(n, l, true)))),
   ...Object.entries(GROUPS).map(([title, items]) => group(title, el('div', { className: 'chips' }, ...items.map(([n, l]) => chip(n, l, false))))),
-  options_,
 )
+// Options tab: how the editor looks and behaves (not which features it has)
+const themeSeg = el('div', { className: 'seg', id: 'theme' }, ...[['', 'Page'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']].map(([value, text]) => {
+  const b = el('button', { type: 'button', textContent: text })
+  b.dataset.value = value
+  return b
+}))
+$('option-groups').append(
+  group('Layout',
+    choice('Toolbar', 'toolbar', [['default', 'One row'], ['wrap', 'Wrap'], ['bottom', 'Under the text'], ['off', 'None']]),
+    choice('Frame', 'frame', [['', 'Yes'], ['no', 'No (for your own box)']]),
+    choice('Headings', 'headings', [['', 'H1–H3'], ['all', 'H1–H6']])),
+  group('Look',
+    el('div', { className: 'option' }, el('span', { textContent: 'Theme' }), themeSeg),
+    choice('Focus', 'ring', [['', 'Glow'], ['border', 'Border only'], ['none', 'None (your box)']])),
+  group('Typing',
+    choice('Limit', 'limit', [['', 'None'], ['chars', '280 characters'], ['words', '50 words']]),
+    choice('Paste', 'paste', [['', 'Normal'], ['plain', 'Plain text']]),
+    choice('Enter', 'enter', [['', 'New line'], ['send', 'Sends']])),
+  group('Mode', choice('Read-only', 'readOnly', [['no', 'No'], ['yes', 'Yes']])),
+)
+$('picker-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[role=tab]')
+  if (!b) return
+  for (const x of $('picker-tabs').children) x.setAttribute('aria-selected', String(x === b))
+  $('pane-features').hidden = b.dataset.pane !== 'features'
+  $('pane-options').hidden = b.dataset.pane !== 'options'
+})
 
 for (const key of ['mode', 'theme']) {
   $(key).addEventListener('click', (e) => {
@@ -320,14 +349,15 @@ $('search').addEventListener('input', () => {
   const q = $('search').value.trim().toLowerCase()
   for (const c of $('groups').querySelectorAll('.chip')) c.hidden = !!q && !c.firstChild.textContent.toLowerCase().includes(q)
   for (const g of $('groups').querySelectorAll('.group')) {
-    g.hidden = !!q && (g.classList.contains('options') ? !'options toolbar limit paste read-only'.includes(q) : ![...g.querySelectorAll('.chip')].some((c) => !c.hidden))
+    g.hidden = !!q && ![...g.querySelectorAll('.chip')].some((c) => !c.hidden)
   }
 })
-document.querySelector('.tabs').addEventListener('click', (e) => {
+const codeTabs = document.querySelector('.output .tabs')
+codeTabs.addEventListener('click', (e) => {
   const b = e.target.closest('[role=tab]')
   if (!b) return
   tab = b.dataset.tab
-  for (const x of document.querySelectorAll('[role=tab]')) x.setAttribute('aria-selected', String(x === b))
+  for (const x of codeTabs.querySelectorAll('[role=tab]')) x.setAttribute('aria-selected', String(x === b)) // only these tabs
   showCode()
 })
 
@@ -339,14 +369,19 @@ function showControls() {
   }
   const same = (list) => list.length === state.on.size && list.every((n) => state.on.has(n)) && !state.off.size
   for (const b of $('presets').children) b.setAttribute('aria-checked', String(same(PRESETS.find((p) => p.id === b.dataset.preset).features)))
-  for (const seg of $('groups').querySelectorAll('.seg[data-key]')) {
+  for (const seg of $('option-groups').querySelectorAll('.seg[data-key]')) {
     const v = seg.dataset.key === 'readOnly' ? (state.readOnly ? 'yes' : 'no') : state[seg.dataset.key]
     for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.value === v))
   }
   for (const key of ['mode', 'theme']) for (const b of $(key).children) b.setAttribute('aria-pressed', String(b.dataset.value === state[key]))
 }
 
+// No focus glow: a CSS setting, not an option (set on the editor's element, like an app's stylesheet would)
+// Focus look: CSS variables, not options (set on the editor's element, like an app's stylesheet would)
+const FOCUS_CSS = { border: '--re-focus-ring: none;', none: '--re-focus-ring: none; --re-focus-border: var(--re-border);' }
 function update() {
+  $('demo').style.setProperty('--re-focus-ring', state.ring ? 'none' : null)
+  $('demo').style.setProperty('--re-focus-border', state.ring === 'none' ? 'var(--re-border)' : null)
   showControls()
   build()
   showSize()
@@ -424,3 +459,9 @@ resizer.addEventListener('keydown', (e) => {
   else return
   e.preventDefault()
 })
+
+// ----- Phone menu (☰): close it once a link is picked (Build jumps within the page) or the page scrolls -----
+const navMenu = $('nav-links')
+const closeNav = () => navMenu.matches(':popover-open') && navMenu.hidePopover()
+navMenu.addEventListener('click', (e) => e.target.closest('a') && closeNav())
+addEventListener('scroll', closeNav, { passive: true })
