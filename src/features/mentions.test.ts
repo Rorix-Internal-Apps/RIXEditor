@@ -6,7 +6,7 @@ import { createSchema } from '../core/schema.js'
 import { resolveFeatures, type Features } from '../config.js'
 import { contentToDoc, docToContent } from '../content.js'
 import { createEditor, contentToHTML } from '../index.js'
-import { allFeatures } from './index.js'
+import { featureList } from './index.js'
 import { mentionsOf, type Mention, type MentionItem, type MentionsConfig } from './mentions.js'
 import { press, type, viewHTML } from '../testing.js'
 
@@ -20,7 +20,7 @@ const config = (extra: { onClick?: (m: Mention) => void } = {}): MentionsConfig 
 
 /** A view with the real mentions settings (and the other features given), the cursor at the end of `html`. */
 function setup(html = '<p></p>', mentions: MentionsConfig = config(), features: Features = {}) {
-  const active = resolveFeatures({ mentions, ...features }, allFeatures)
+  const active = resolveFeatures({ mentions, ...features }, featureList)
   const schema = createSchema(active)
   const doc = contentToDoc(html, schema)
   const plugins = active.flatMap(({ feature, settings }) => [...(feature.plugins?.(schema, settings, {}) ?? []), keymap(feature.keys?.(schema, settings) ?? {})])
@@ -42,8 +42,8 @@ afterEach(() => {
 
 describe('mentions (opt-in)', () => {
   it('is off by default; the config is checked', () => {
-    expect(resolveFeatures({}, allFeatures).some((f) => f.feature.name === 'mentions')).toBe(false)
-    const make = (mentions: unknown) => () => resolveFeatures({ mentions } as Features, allFeatures)
+    expect(resolveFeatures({}, featureList).some((f) => f.feature.name === 'mentions')).toBe(false)
+    const make = (mentions: unknown) => () => resolveFeatures({ mentions } as Features, featureList)
     expect(make(config())).not.toThrow()
     expect(make(true)).not.toThrow() // only shows mentions
     for (const bad of [{}, { triggers: [] }, { triggers: [{ trigger: '@@', search: people }] }, { triggers: [{ trigger: ' ', search: people }] },
@@ -115,7 +115,7 @@ describe('mentions (opt-in)', () => {
     type(view, ' #')
     await wait()
     expect(list(view).getAttribute('aria-label')).toBe('Suggestions')
-    expect(() => resolveFeatures({ mentions: { items: [], label: '' } }, allFeatures)).toThrow(RangeError)
+    expect(() => resolveFeatures({ mentions: { items: [], label: '' } }, featureList)).toThrow(RangeError)
   })
 
   it('typing on keeps the people shown who still fit (no "Loading…" flash); Loading only when nobody shown fits', async () => {
@@ -234,7 +234,7 @@ describe('mentions (opt-in)', () => {
     const plain = setup() // without allowSpaces a space still closes
     type(plain, '@Ada ')
     expect(shown(plain)).toBeNull()
-    expect(() => resolveFeatures({ mentions: { items: [], allowSpaces: 'yes' } } as Features, allFeatures)).toThrow(RangeError)
+    expect(() => resolveFeatures({ mentions: { items: [], allowSpaces: 'yes' } } as Features, featureList)).toThrow(RangeError)
   })
 
   it('minChars waits for that many characters; maxItems cuts the list; several triggers each use their own search', async () => {

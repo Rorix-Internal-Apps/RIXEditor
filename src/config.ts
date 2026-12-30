@@ -48,7 +48,7 @@ export interface ColorConfig {
 
 /**
  * Which editing features the editor has. Every key is optional.
- * Basic features (bold, italic, heading, lists, history) are ON unless set to `false`.
+ * Core features (bold, italic, heading, lists, history) are ON unless set to `false`.
  * Optional features (everything else) are OFF unless set to `true` or given settings.
  * `false` removes the feature completely: its button, its shortcuts, and from the schema
  * (so pasted or loaded content can't contain it either).
@@ -186,7 +186,7 @@ export interface Features {
   styles?: boolean | StyleOption[]
   /** An Insert template menu with your ready-made content: `[{ title, description?, icon?, content }]`, inserted at the cursor. A search box appears from 9 templates. Opt-in. */
   templates?: boolean | TemplateOption[]
-  /** Shift+Enter inserts a line break (`<br>`) in paragraphs and headings; `<br>` in loaded / pasted HTML is kept. On by default (a basic); `false` turns it off. */
+  /** Shift+Enter inserts a line break (`<br>`) in paragraphs and headings; `<br>` in loaded / pasted HTML is kept. On by default (a core feature); `false` turns it off. */
   lineBreak?: boolean
   /** Markdown while typing: `# ` heading, `- ` bullets, `1. ` numbers, `[ ] ` checklist, `> ` quote, ``` code block, `---` line, `**bold**`, `*italic*`, `` `code` ``, `~~strike~~` (only for features that are on). Backspace right after undoes it. Opt-in. */
   markdownShortcuts?: boolean
@@ -332,7 +332,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
 
 /**
  * The features that are on, with their settings, in `FEATURE_ORDER`. `available` = the feature code loaded (every feature, or
- * /core's basics + `use`). Throws on an unknown feature name, a feature that isn't loaded, or a bad value.
+ * /core's core features + `use`). Throws on an unknown feature name, a feature that isn't loaded, or a bad value.
  */
 export function resolveFeatures(features: Features = {}, available: Feature<any>[]): ActiveFeature[] {
   const values = features as Record<string, unknown>

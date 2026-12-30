@@ -51,15 +51,15 @@ import { findReplace } from './findReplace.js'
 import { formatPainter } from './formatPainter.js'
 import { sourceView } from './sourceView.js'
 import { pasteFromDocuments } from './pasteFromDocuments.js'
-import { basicFeatures } from './basics.js'
+import { coreFeatures } from './coreFeatures.js'
 import { inOrder } from './order.js'
 
 /**
  * Every feature the editor knows, in `FEATURE_ORDER` (./order.ts). To add one: create its file, add it here, to
  * `FEATURE_ORDER` and to features-entry.ts (opt-in), add its config key to `Features` and its button names to `ToolbarItem` (config.ts).
  */
-export const allFeatures: Feature<any>[] = inOrder([
-  ...basicFeatures,
+export const featureList: Feature<any>[] = inOrder([
+  ...coreFeatures,
   fontFamily,
   fontSize,
   link,

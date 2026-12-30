@@ -4,14 +4,14 @@ import { EditorView } from 'prosemirror-view'
 import { createSchema } from '../core/schema.js'
 import { resolveFeatures } from '../config.js'
 import { contentToDoc, docToHTML } from '../content.js'
-import { allFeatures } from './index.js'
+import { featureList } from './index.js'
 import { createEditor } from '../index.js'
 import { createEditor as createCoreEditor } from '../core-entry.js'
 import { limit as limitFeature } from '../features-entry.js'
 import { checkLimit, limitPlugin, type Limit } from './limit.js'
 import { type } from '../testing.js'
 
-const schema = createSchema(resolveFeatures({ mentions: [{ id: 'u1', label: 'Ada' }] }, allFeatures))
+const schema = createSchema(resolveFeatures({ mentions: [{ id: 'u1', label: 'Ada' }] }, featureList))
 
 /** A view with only the limit, the cursor at the end of `html`. */
 function setup(html: string, limit: Limit) {

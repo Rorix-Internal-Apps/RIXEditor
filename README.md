@@ -16,7 +16,7 @@
 
 - **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
 - **Everything included, free:** tables, mentions, paste from documents, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
-- **Fast to load:** from 91 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
+- **Fast to load:** from 91 kB (gzip, ProseMirror included) for the core features. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
 - **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
 - **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
 - **Safe by default:** pasted and loaded HTML is cleaned; scripts and unsafe links never get in.
@@ -75,11 +75,11 @@ HTML (cleaned); `htmlToContent(html, { features })` turns it into JSON for good.
 
 ## Features
 
-The basics are on by default. Everything else is off until you switch it on: `features: { table: true }`. Features with settings take an object: `image: { upload: myUpload }`.
+The core features are on by default. Everything else is off until you switch it on: `features: { table: true }`. Features with settings take an object: `image: { upload: myUpload }`.
 
 | Group | Features |
 |---|---|
-| **Basics** (on) | Paragraphs, headings, bold, italic, bullet and numbered lists, line break, undo / redo |
+| **Core** (on) | Paragraphs, headings, bold, italic, bullet and numbered lists, line break, undo / redo |
 | **Text** | Underline, strikethrough, superscript, subscript, inline code, font, size, text colour, highlight, remove formatting, format painter |
 | **Paragraphs** | Alignment, line height, indent, list styles (1 / a / i, ● / ○ / ■), checklist, quote, callout (info / tip / warning / error), code block, horizontal line, your own styles |
 | **Insert** | Link, auto-link, link preview cards, bookmark, table, columns, image (with upload), video (YouTube, Vimeo), file attachments, mentions (@), emoji, special characters, templates |
@@ -91,7 +91,7 @@ Every feature, setting and shortcut is in the [full guide](./docs/GUIDE.md#featu
 
 ## Load only what you use
 
-`@rorix/rixeditor` includes every feature. For the fastest app, use `/core` (the basics) and add features one by one:
+`@rorix/rixeditor` includes every feature. For the fastest app, use `/core` (the core features) and add features one by one:
 
 ```js
 import { createEditor } from '@rorix/rixeditor/core'
@@ -100,13 +100,13 @@ import { table, image, link } from '@rorix/rixeditor/features'
 createEditor(el, { use: [table, image, link] })
 ```
 
-Ready-made groups: `essentials` (comments, notes), `standard` (articles, documents) and `all`, e.g. `use: [standard, image]`.
+Ready-made groups: `essentials` (comments, notes), `standard` (articles, documents) and `allFeatures`, e.g. `use: [standard, image]`.
 
 What your app downloads (minified, gzip, ProseMirror included):
 
 | Setup | Size |
 |---|---|
-| `/core` basics (with toolbar) | ~91 kB |
+| `/core` alone (with toolbar) | ~91 kB |
 | `/core` + `standard` | ~121 kB |
 | Everything (60 features) | ~165 kB |
 

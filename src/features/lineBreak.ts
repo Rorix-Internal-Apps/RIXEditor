@@ -9,7 +9,7 @@ const insertBreak: Command = (state, dispatch) => {
   return true
 }
 
-/** Line break: Shift+Enter inserts `<br>`; `<br>` in loaded or pasted HTML is kept. A basic: on by default (`lineBreak: false` turns it off). */
+/** Line break: Shift+Enter inserts `<br>`; `<br>` in loaded or pasted HTML is kept. A core feature: on by default (`lineBreak: false` turns it off). */
 export const lineBreak: Feature = {
   name: 'lineBreak',
   defaultOn: true,

@@ -13,7 +13,7 @@ import { allFeaturesOn, resolveFeatures, type Features, type Mention, type Toolb
 import type { ActiveFeature, Feature, TextFormat, ToolbarControl } from './features/feature.js'
 import { type Content, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
 
-// The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (basics + `use`).
+// The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (core features + `use`).
 // `available` = the feature code that entry loaded.
 
 /** The app's own toolbar button (e.g. Send in a chat box), in the `toolbar` list. Works like ours: keyboard, tooltip, read-only. */
@@ -36,7 +36,7 @@ export interface EditorOptions {
   /** Starting content: saved JSON ({ version, doc }) or an HTML string. */
   content?: Content | string
   /**
-   * Which features are on. The basics (paragraphs, headings, bold, italic, lists, line break, undo/redo) are on by
+   * Which features are on. The core features (paragraphs, headings, bold, italic, lists, line break, undo/redo) are on by
    * default; every other feature is opt-in: `true` or its settings turn it on, `false` removes it.
    */
   features?: Features

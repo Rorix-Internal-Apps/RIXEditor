@@ -45,7 +45,7 @@ export const submit: Feature<Settings> = {
   name: 'submit',
   defaultOn: false,
   settings(value) {
-    if (value === true) return null // on, but nothing to call: no key (e.g. `use: [all]`)
+    if (value === true) return null // on, but nothing to call: no key (e.g. `use: [allFeatures]`)
     const v = value as SubmitOptions
     if (typeof v !== 'object' || v === null || typeof v.onSubmit !== 'function' || (v.key !== undefined && v.key !== 'Enter' && v.key !== 'Mod-Enter'))
       throw new RangeError("submit must be true or { onSubmit, key? } with key 'Enter' (default) or 'Mod-Enter'")

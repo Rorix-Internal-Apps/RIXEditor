@@ -1,7 +1,6 @@
 // The public demo site: pick a starting point and features; the editor at the top, the code and the size follow.
 import '../src/style.css'
-import { createEditor as createFull } from '../src/index.ts'
-import { createEditor as createCore } from '../src/core-entry.ts'
+import { createEditor } from '../src/core-entry.ts'
 import * as F from '../src/features-entry.ts'
 import { SIZES } from './sizes.js'
 
@@ -14,7 +13,7 @@ const el = (tag, props = {}, ...children) => {
 const kb = (bytes) => (bytes / 1024).toFixed(1) + ' kB'
 
 // ----- The feature list (labels and groups for this page only) -----
-const BASICS = [['heading', 'Headings'], ['bold', 'Bold'], ['italic', 'Italic'], ['lists', 'Lists'], ['lineBreak', 'Line break'], ['history', 'Undo / redo']]
+const CORE = [['heading', 'Headings'], ['bold', 'Bold'], ['italic', 'Italic'], ['lists', 'Lists'], ['lineBreak', 'Line break'], ['history', 'Undo / redo']]
 const GROUPS = {
   'Text style': [['underline', 'Underline'], ['strikethrough', 'Strikethrough'], ['superscript', 'Superscript'], ['subscript', 'Subscript'], ['code', 'Inline code'], ['fontFamily', 'Font'], ['fontSize', 'Font size'], ['textColor', 'Text colour'], ['highlight', 'Highlight'], ['removeFormat', 'Clear formatting']],
   Blocks: [['blockquote', 'Quote'], ['callout', 'Callout'], ['codeBlock', 'Code block'], ['horizontalLine', 'Line'], ['checklist', 'Checklist'], ['listStyles', 'List styles'], ['alignment', 'Alignment'], ['lineHeight', 'Line height'], ['indent', 'Indent'], ['columns', 'Columns']],
@@ -66,63 +65,65 @@ const HELPERS = {
 // Enter sends (the submit feature): the same note / stand-in as HELPERS
 const SEND = ['// send(): post editor.getContent() to your server, then editor.setContent(\'\') to empty the box', "const send = () => { console.log(editor.getContent()); editor.setContent('') } // replace with your send"]
 
-// Presets: the lists /features exports (named like their export), plus "nothing extra" and "everything"
+// Presets: the lists /features exports (named like their export), plus Core (nothing to import)
 const names = (list) => list.map((f) => f.name)
 const PRESETS = [
-  { id: 'basics', title: 'Basics', text: 'Headings, bold, lists', features: [] },
+  { id: 'core', title: 'Core', text: 'Headings, bold, lists, undo', features: [] },
   { id: 'essentials', title: 'Essentials', text: '+ links, quote, underline', features: names(F.essentials) },
   { id: 'standard', title: 'Standard', text: '+ tables, colours, find', features: names(F.standard) },
-  { id: 'everything', title: 'Everything', text: 'All features', features: ALL },
+  { id: 'allFeatures', title: 'All features', text: 'Every feature', features: ALL },
 ]
 const sum = (list) => list.reduce((total, n) => total + (SIZES.extra[n] ?? 0), 0)
 /** What /core downloads: a preset measured as a whole, plus what each other feature adds (shared code can make the real
  * total a little lower), never more than /core with every feature. */
-const coreSize = (preset, rest) => Math.min(SIZES.presets.all, (preset ? SIZES.presets[preset] : SIZES.basics) + sum(rest))
-/** Features switched on by an option (not a chip): /core imports them, unless the preset is `all`. */
-const optionUse = (preset) => (preset?.id === 'all' ? [] : [...(state.limit ? ['limit'] : []), ...(state.enter ? ['submit'] : [])])
-/** Everything: the full import (shortest code, and smaller than /core with every feature). Fewer: /core + pick (smaller). */
-const modeFor = (preset) => (preset.id === 'everything' ? 'full' : 'core')
+const coreSize = (preset, rest) => Math.min(SIZES.presets.allFeatures, (preset ? SIZES.presets[preset] : SIZES.core) + sum(rest))
+/** Features switched on by an option (not a chip): /core imports them, unless the preset is `allFeatures`. */
+const optionUse = (preset) => (preset?.id === 'allFeatures' ? [] : [...(state.limit ? ['limit'] : []), ...(state.enter ? ['submit'] : [])])
 
-// ----- State: everything on and the toolbar wrapped, so a first visit shows every feature -----
+// ----- State: every feature on and the toolbar wrapped, so a first visit shows them all (and the shortest code) -----
 const DEFAULT_OPTIONS = { toolbar: 'wrap', frame: '', ring: '', headings: '', limit: '', paste: '', enter: '', readOnly: false } // a preset click goes back to these
 const state = {
-  mode: 'full', // 'full' | 'core': a preset picks the better one (modeFor), the Import switch can change it
   theme: '', // '' (follow the page) | 'light' | 'dark' | 'auto'
-  off: new Set(), // basics turned off
+  off: new Set(), // core features turned off
   on: new Set(ALL), // opt-in features turned on
   ...DEFAULT_OPTIONS,
 }
 
 /**
- * /core: the biggest preset fully ticked (standard, essentials), then the other ticked features; or `all` with the
- * unticked ones set to false, when that is the shorter code ("everything except a few").
+ * The starting point with the shortest code: a preset (or Core) plus the features it lacks, with the ones it has
+ * that are unticked set to false ("Standard without tables"). On a tie the smaller preset wins (adding reads better
+ * than taking away).
  */
-const ALL_PRESET = { id: 'all', features: ALL }
 function useList() {
   const on = ALL.filter((n) => state.on.has(n))
-  const unticked = ALL.filter((n) => !state.on.has(n))
-  const preset = [PRESETS[2], PRESETS[1]].find((p) => p.features.every((n) => state.on.has(n)))
-  const rest = preset ? on.filter((n) => !preset.features.includes(n)) : on
-  if (on.length && unticked.length < rest.length) return { preset: ALL_PRESET, rest: [], unticked }
-  return { preset, rest, unticked: [] }
+  let best
+  for (const p of PRESETS) {
+    const rest = on.filter((n) => !p.features.includes(n))
+    const unticked = p.features.filter((n) => !state.on.has(n))
+    const cost = rest.length + unticked.length
+    if (!best || cost < best.cost) best = { preset: p.id === 'core' ? undefined : p, rest, unticked, cost }
+  }
+  return best
+}
+
+/** What the code imports from /features for `use`: a preset and/or features. */
+function imports() {
+  const { preset, rest } = useList()
+  return [...(preset ? [preset.id] : []), ...rest, ...optionUse(preset)]
 }
 
 // ----- The options object, for the live editor and as code -----
-function options(forCode, mode = state.mode) {
+function options(forCode) {
   const features = {}
   for (const name of state.off) features[name] = false
-  if (mode === 'core') for (const name of useList().unticked) features[name] = false // use: [all] minus these
+  for (const name of useList().unticked) features[name] = false // use: [a preset] minus these
   for (const name of ALL.filter((n) => state.on.has(n))) {
     const s = SETTINGS[name]
     if (s) features[name] = forCode ? { code: s[1] } : s[0]
-    else if (mode === 'full') features[name] = true // with /core, `use` turns it on
   }
   const result = {}
-  if (mode === 'core') {
-    const { preset, rest } = useList()
-    const use = [...(preset ? [preset.id] : []), ...rest, ...optionUse(preset)]
-    if (use.length) result.use = forCode ? { code: '[' + use.join(', ') + ']' } : use.map((n) => F[n])
-  }
+  const use = imports()
+  if (use.length) result.use = forCode ? { code: '[' + use.join(', ') + ']' } : use.map((n) => F[n])
   if (state.headings === 'all' && !state.off.has('heading')) features.heading = { levels: [1, 2, 3, 4, 5, 6] } // default: H1–H3
   if (state.enter) features.submit = forCode ? { code: '{ onSubmit: send }' } : { onSubmit: () => (editor.setContent(''), (typed = true), true) } // the demo 'sends' by emptying the box
   if (Object.keys(features).length) result.features = features
@@ -197,7 +198,7 @@ function build() {
   editor?.destroy()
   $('demo').replaceChildren()
   try {
-    editor = (state.mode === 'full' ? createFull : createCore)($('demo'), { content, ...options(false) })
+    editor = createEditor($('demo'), { content, ...options(false) })
     editor.setEditable(!state.readOnly)
     editor.onChange(() => ((typed = true), tab === 'out' && showCode()))
   } catch (error) {
@@ -209,26 +210,22 @@ function build() {
 // ----- Size -----
 function showSize() {
   const { preset, rest } = useList()
-  const total = state.mode === 'full' ? SIZES.full : coreSize(preset?.id, [...rest, ...optionUse(preset)])
+  const total = coreSize(preset?.id, [...rest, ...optionUse(preset)])
   $('size').textContent = '≈ ' + kb(total)
-  $('size-bar').style.width = Math.min(100, (total / SIZES.full) * 100) + '%'
-  $('size-note').textContent = state.mode === 'full' ? 'ProseMirror included · always every feature' : 'ProseMirror included'
+  $('size-bar').style.width = Math.min(100, (total / SIZES.presets.allFeatures) * 100) + '%'
 }
 
 // ----- Code tabs -----
 let tab = 'code'
 function showCode() {
-  const core = state.mode === 'core'
-  const entry = core ? '@rorix/rixeditor/core' : '@rorix/rixeditor'
-  const { preset, rest } = useList()
-  const imported = core ? [...(preset ? [preset.id] : []), ...rest, ...optionUse(preset)] : []
-  const featureImport = imported.length ? `import { ${imported.join(', ')} } from '@rorix/rixeditor/features'\n` : ''
+  const imported = imports()
+  const featureImport = imported.length ? `import { ${imported.join(', ')} } from '@rorix/rixeditor/features' // added with use\n` : ''
   const helpers = Object.keys(HELPERS).filter((n) => state.on.has(n))
   let code
   if (tab === 'code') {
     const notes = [...helpers.map((n) => HELPERS[n][0]), ...(state.enter ? [SEND[0]] : [])].join('\n')
     code = `import '@rorix/rixeditor/style.css' // once in your app${state.ring ? `\n// in your CSS (${state.ring === 'none' ? 'no focus look: your box shows focus' : 'no glow while typing'}):\n// #editor { ${FOCUS_CSS[state.ring]} }` : ''}
-import { createEditor } from '${entry}'
+import { createEditor } from '@rorix/rixeditor/core' // core features built in
 ${featureImport}${notes ? '\n' + notes + '\n' : ''}
 // TypeScript: add ! after getElementById('editor') (it tells TS the element exists)
 const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: 'savedJson' }, ...options(true) })})
@@ -240,7 +237,7 @@ editor.onBlur(() => {
 })${state.readOnly ? '\neditor.setEditable(false)            // read-only' : ''}
 // later: editor.destroy()`
   } else if (tab === 'html') {
-    // One file, no build step: the browser build from a CDN (ProseMirror inside, every feature)
+    // One file, no build step: the browser build from a CDN (ProseMirror inside), the same short code
     const stand = [...helpers.map((n) => HELPERS[n][1]), ...(state.enter ? [SEND[1]] : [])].map((line) => '      ' + line).join('\n')
     code = `<!doctype html>
 <html lang="en">
@@ -252,9 +249,9 @@ editor.onBlur(() => {
     <div id="editor" aria-label="Message" style="height: 400px"></div>
 
     <script type="module">
-      import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/index.js'
+      import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/core.js' // core features built in${imported.length ? `\n      import { ${imported.join(', ')} } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/features.js' // added with use` : ''}
 ${stand ? stand + '\n' : ''}
-      const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true, 'full') }, '      ')})
+      const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true) }, '      ')})
 
       editor.onChange((json) => console.log(json)) // save json to your server
     </${'script'}>
@@ -270,26 +267,25 @@ ${stand ? stand + '\n' : ''}
 
 // ----- Controls -----
 $('presets').append(...PRESETS.map((p) => {
-  const b = el('button', { type: 'button', className: 'preset' }, el('b', { textContent: p.title }), el('small', { textContent: `${p.text} · ${kb(p.id === 'everything' ? SIZES.full : p.id === 'basics' ? SIZES.basics : SIZES.presets[p.id])}` }))
+  const b = el('button', { type: 'button', className: 'preset' }, el('b', { textContent: p.title }), el('small', { textContent: `${p.text} · ${kb(p.id === 'core' ? SIZES.core : SIZES.presets[p.id])}` }))
   b.setAttribute('role', 'radio')
   b.dataset.preset = p.id
   b.onclick = () => {
     state.on = new Set(p.features)
     state.off.clear()
     Object.assign(state, DEFAULT_OPTIONS) // each preset starts clean: default options and the sample text
-    state.mode = modeFor(p)
     typed = false
     update()
   }
   return b
 }))
 
-function chip(name, label, basic) {
+function chip(name, label, core) {
   const b = el('button', { type: 'button', className: 'chip', textContent: label })
   b.dataset.name = name
-  if (!basic) b.append(el('small', { textContent: '+' + ((SIZES.extra[name] ?? 0) / 1024).toFixed(1) }))
+  if (!core) b.append(el('small', { textContent: '+' + ((SIZES.extra[name] ?? 0) / 1024).toFixed(1) }))
   b.onclick = () => {
-    const set = basic ? state.off : state.on
+    const set = core ? state.off : state.on
     set.has(name) ? set.delete(name) : set.add(name)
     update()
   }
@@ -307,9 +303,34 @@ function choice(label, key, values) {
   seg.dataset.key = key
   return el('div', { className: 'option' }, el('span', { textContent: label }), seg)
 }
+/** A group of feature chips, with "4 of 11" and only the actions that can run: Select all (some off), Clear (some on). */
+const groupHeads = []
+function featureGroup(title, name, items, core) {
+  const isOn = (n) => (core ? !state.off.has(n) : state.on.has(n))
+  const setAll = (on) => {
+    for (const [n] of items) core ? (on ? state.off.delete(n) : state.off.add(n)) : on ? state.on.add(n) : state.on.delete(n)
+    update()
+  }
+  const count = el('span', { className: 'group-count' })
+  const all = el('button', { type: 'button', className: 'group-action', textContent: 'Select all', onclick: () => setAll(true) })
+  const clear = el('button', { type: 'button', className: 'group-action', textContent: 'Clear', onclick: () => setAll(false) })
+  const dot = el('span', { className: 'group-dot', textContent: '·' })
+  all.setAttribute('aria-label', `Turn on every ${name} feature`)
+  clear.setAttribute('aria-label', `Turn off every ${name} feature`)
+  dot.setAttribute('aria-hidden', 'true')
+  groupHeads.push(() => {
+    const n = items.filter(([x]) => isOn(x)).length
+    count.textContent = `${n} of ${items.length}`
+    all.hidden = n === items.length
+    clear.hidden = !n
+    dot.hidden = all.hidden || clear.hidden
+  })
+  const head = el('div', { className: 'group-head' }, el('span', { className: 'label', textContent: title }), count, el('span', { className: 'group-actions' }, all, dot, clear))
+  return el('div', { className: 'group' }, head, el('div', { className: 'chips' }, ...items.map(([n, l]) => chip(n, l, core))))
+}
 $('groups').append(
-  group('Basics · on by default', el('div', { className: 'chips' }, ...BASICS.map(([n, l]) => chip(n, l, true)))),
-  ...Object.entries(GROUPS).map(([title, items]) => group(title, el('div', { className: 'chips' }, ...items.map(([n, l]) => chip(n, l, false))))),
+  featureGroup('Core · on by default', 'core', CORE, true),
+  ...Object.entries(GROUPS).map(([title, items]) => featureGroup(title, title, items, false)),
 )
 // Options tab: how the editor looks and behaves (not which features it has)
 const themeSeg = el('div', { className: 'seg', id: 'theme' }, ...[['', 'Page'], ['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']].map(([value, text]) => {
@@ -339,14 +360,13 @@ $('picker-tabs').addEventListener('click', (e) => {
   $('pane-options').hidden = b.dataset.pane !== 'options'
 })
 
-for (const key of ['mode', 'theme']) {
-  $(key).addEventListener('click', (e) => {
-    const b = e.target.closest('button')
-    if (b) (state[key] = b.dataset.value), update()
-  })
-}
+$('theme').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) (state.theme = b.dataset.value), update()
+})
 $('search').addEventListener('input', () => {
   const q = $('search').value.trim().toLowerCase()
+  $('groups').classList.toggle('searching', !!q) // group actions hide: they would also switch chips you can't see
   for (const c of $('groups').querySelectorAll('.chip')) c.hidden = !!q && !c.firstChild.textContent.toLowerCase().includes(q)
   for (const g of $('groups').querySelectorAll('.group')) {
     g.hidden = !!q && ![...g.querySelectorAll('.chip')].some((c) => !c.hidden)
@@ -365,15 +385,26 @@ codeTabs.addEventListener('click', (e) => {
 function showControls() {
   for (const c of $('groups').querySelectorAll('.chip')) {
     const n = c.dataset.name
-    c.setAttribute('aria-pressed', String(BASICS.some(([b]) => b === n) ? !state.off.has(n) : state.on.has(n)))
+    c.setAttribute('aria-pressed', String(CORE.some(([c]) => c === n) ? !state.off.has(n) : state.on.has(n)))
   }
-  const same = (list) => list.length === state.on.size && list.every((n) => state.on.has(n)) && !state.off.size
-  for (const b of $('presets').children) b.setAttribute('aria-checked', String(same(PRESETS.find((p) => p.id === b.dataset.preset).features)))
+  for (const show of groupHeads) show()
+  // The card the code starts from (the preset in `use`, else Core), with what was added or taken away
+  const base = useList().preset ?? PRESETS[0]
+  const added = [...state.on].filter((n) => !base.features.includes(n)).length
+  const removed = base.features.filter((n) => !state.on.has(n)).length + state.off.size
+  const change = [added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(' ')
+  const badge = change && `${change} feature${added + removed === 1 ? '' : 's'}`
+  for (const b of $('presets').children) {
+    const on = b.dataset.preset === base.id
+    b.setAttribute('aria-checked', String(on))
+    b.querySelector('.preset-change')?.remove()
+    if (on && badge) b.querySelector('b').append(el('span', { className: 'preset-change', textContent: badge }))
+  }
   for (const seg of $('option-groups').querySelectorAll('.seg[data-key]')) {
     const v = seg.dataset.key === 'readOnly' ? (state.readOnly ? 'yes' : 'no') : state[seg.dataset.key]
     for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.value === v))
   }
-  for (const key of ['mode', 'theme']) for (const b of $(key).children) b.setAttribute('aria-pressed', String(b.dataset.value === state[key]))
+  for (const b of $('theme').children) b.setAttribute('aria-pressed', String(b.dataset.value === state.theme))
 }
 
 // No focus glow: a CSS setting, not an option (set on the editor's element, like an app's stylesheet would)

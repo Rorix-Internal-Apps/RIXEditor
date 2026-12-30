@@ -4,7 +4,7 @@ import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout
 import { fitPopup } from './core/popup.js'
 import { readFileSync } from 'node:fs'
 import { Node as ProseMirrorNode } from 'prosemirror-model'
-import { allFeatures } from './features/index.js'
+import { featureList } from './features/index.js'
 import { allFeaturesOn } from './config.js'
 import { createSchema } from './core/schema.js'
 import { contentToDoc, docToHTML } from './content.js'
@@ -136,7 +136,7 @@ const every: DocJSON = {
 
 describe('HTML as the only saved format (getHTML → setContent)', () => {
   it('every block, text style and setting comes back the same (and the test covers every one)', () => {
-    const schema = createSchema(allFeaturesOn(allFeatures))
+    const schema = createSchema(allFeaturesOn(featureList))
     const doc = ProseMirrorNode.fromJSON(schema, every)
     doc.check()
     const html = docToHTML(doc)
@@ -160,7 +160,7 @@ describe('HTML as the only saved format (getHTML → setContent)', () => {
   })
 
   it('reads other editors\' colours and boxes correctly', () => {
-    const schema = createSchema(allFeaturesOn(allFeatures))
+    const schema = createSchema(allFeaturesOn(featureList))
     const json = (html: string) => JSON.stringify(contentToDoc(html, schema).toJSON())
     // A background on a table, a cell or a paragraph fills its box: not a highlight on the text
     expect(json('<table style="background-color:#eeeeee"><tr><td style="background-color:green">A</td><td>B</td></tr></table><p style="background-color:#ffff00">p</p>')).not.toContain('highlight')
@@ -277,7 +277,7 @@ describe('saving and loading', () => {
   it('htmlToContent: HTML → saved JSON with the editor\'s features, so it loads in that editor', () => {
     expect(htmlToContent('<p><b>x</b></p>')).toEqual(v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'bold' }] }] }] }))
     const table = '<table><tr><td>cell</td></tr></table><p><a href="javascript:alert(1)">bad</a></p>'
-    const plain = htmlToContent(table) // the basics: no table, no link; their text stays
+    const plain = htmlToContent(table) // the core features: no table, no link; their text stays
     expect(JSON.stringify(plain)).not.toMatch(/table|link|javascript/)
     expect(() => createEditor(document.createElement('div'), { content: plain })).not.toThrow()
     const withTable = htmlToContent(table, { features: { table: true } })

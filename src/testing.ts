@@ -5,7 +5,7 @@ import { EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { createSchema } from './core/schema.js'
 import { resolveFeatures, type Features } from './config.js'
-import { allFeatures } from './features/index.js'
+import { featureList } from './features/index.js'
 import { contentToDoc, docToHTML } from './content.js'
 import { toolbarControls } from './core/toolbar.js'
 import type { Feature } from './features/feature.js'
@@ -85,7 +85,7 @@ export function selectText(el: HTMLElement, text: string) {
  */
 export function typingView(html: string, plugged: Feature<any>[], features?: Features) {
   // An editor's settings (`true` for each), not the read-everything ones contentToHTML uses
-  const active = resolveFeatures(features ?? Object.fromEntries(allFeatures.map((f) => [f.name, true])), allFeatures)
+  const active = resolveFeatures(features ?? Object.fromEntries(featureList.map((f) => [f.name, true])), featureList)
   const schema = createSchema(active)
   const doc = contentToDoc(html, schema)
   const controls = toolbarControls(schema, active)

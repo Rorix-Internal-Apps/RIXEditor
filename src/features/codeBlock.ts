@@ -138,7 +138,7 @@ export const codeBlock: Feature<CodeLanguage[]> = {
       },
     }
   },
-  // Before the lists feature in `allFeatures`, so Enter in a code block inside a list item adds a line.
+  // Before the lists feature in `featureList`, so Enter in a code block inside a list item adds a line.
   keys: () => ({ Enter: chainCommands(leaveAfterTwoEmptyLines, newlineInCode) }),
   toolbar: (schema, languages) => {
     const { code_block } = schema.nodes

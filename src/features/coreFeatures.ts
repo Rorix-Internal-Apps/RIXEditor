@@ -7,5 +7,5 @@ import { lineBreak } from './lineBreak.js'
 import { history } from './history.js'
 import { keepUnknown } from './keepUnknown.js'
 
-/** The basics: on by default in every editor (each can be turned off with `false`). The only features /core ships. */
-export const basicFeatures: Feature<any>[] = [bold, italic, heading, lists, lineBreak, history, keepUnknown]
+/** The core features: on by default in every editor (each can be turned off with `false`). The only features /core ships. */
+export const coreFeatures: Feature<any>[] = [bold, italic, heading, lists, lineBreak, history, keepUnknown]

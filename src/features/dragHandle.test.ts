@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state'
 import { createSchema } from '../core/schema.js'
 import { resolveFeatures } from '../config.js'
-import { allFeatures } from './index.js'
+import { featureList } from './index.js'
 import { contentToDoc } from '../content.js'
 import { createEditor } from '../index.js'
 import { ctrl, key, selectText } from '../testing.js'
@@ -60,7 +60,7 @@ describe('dragHandle (opt-in)', () => {
   })
 
   it('moveBlock moves a top-level block up, down or to the end; null when it would stay put', () => {
-    const schema = createSchema(resolveFeatures({ dragHandle: true }, allFeatures))
+    const schema = createSchema(resolveFeatures({ dragHandle: true }, featureList))
     const state = EditorState.create({ doc: contentToDoc(THREE, schema) })
     const order = (to: number, from = 0) => {
       const tr = moveBlock(state, from, to)
@@ -74,7 +74,7 @@ describe('dragHandle (opt-in)', () => {
   })
 
   it('moveBlock keeps the cursor (text or a selected image) in the moved block', () => {
-    const schema = createSchema(resolveFeatures({ dragHandle: true, image: true }, allFeatures))
+    const schema = createSchema(resolveFeatures({ dragHandle: true, image: true }, featureList))
     const doc = contentToDoc('<p>one</p><p>two</p><img src="/a.png">', schema)
     const cursor = EditorState.create({ doc, selection: TextSelection.create(doc, 7) }) // "t|wo"
     const moved = moveBlock(cursor, 1, 0)!
@@ -295,7 +295,7 @@ describe('dragHandle and columns', () => {
   }
 
   it('moveNode: into a column, out of one, between columns; an emptied column keeps an empty line; never columns in a column', () => {
-    const schema = createSchema(resolveFeatures({ dragHandle: true, columns: true }, allFeatures))
+    const schema = createSchema(resolveFeatures({ dragHandle: true, columns: true }, featureList))
     const state = EditorState.create({ doc: contentToDoc(COLS + SECOND, schema) })
     const move = (from: number, at: number) => moveNode(state, from, at)?.doc.toJSON() as J | undefined
     const second: J[] = [[['x'], ['y']]] as never

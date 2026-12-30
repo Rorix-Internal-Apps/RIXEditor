@@ -1,5 +1,5 @@
 // Size check (runs after `vite build`): bundles small apps from dist/ the way an app's bundler would and checks that
-// /core with only the basics stays small and that features an app doesn't `use` stay out of its bundle.
+// /core alone (the core features) stays small and that features an app doesn't `use` stay out of its bundle.
 // Sizes are our own code, gzipped, not minified (ProseMirror is a dependency, so it's left out), like the build output.
 import { build } from 'vite'
 import { gzipSync } from 'node:zlib'
@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const LIMIT = 22 * 1024 // basics-only /core, gzip (15 → 16 kB on 2026-12-28: custom toolbar buttons; 16 → 17 kB on 2026-12-30: Step 7 hooks; 17 → 21 kB on 2026-12-30: keepUnknown, a basic feature; 21 → 22 kB on 2026-12-30: lists copied as <li>text for other apps; owner agreed all: "do not worry about size")
+const LIMIT = 22 * 1024 // /core alone (core features only), gzip (15 → 16 kB on 2026-12-28: custom toolbar buttons; 16 → 17 kB on 2026-12-30: Step 7 hooks; 17 → 21 kB on 2026-12-30: keepUnknown, a core feature; 21 → 22 kB on 2026-12-30: lists copied as <li>text for other apps; owner agreed all: "do not worry about size")
 const dist = resolve('dist').replace(/\\/g, '/')
 // A text only that feature's code has.
 // Code (class names, labels) and top-level data (emoji, characters, colours): data leaks when features share one file.
@@ -48,7 +48,7 @@ const kB = (n) => `${(n / 1024).toFixed(1)} kB`
 
 const errors = []
 try {
-  const basics = await bundle(`import { createEditor } from '${dist}/core.js'\ncreateEditor(document.body)\n`)
+  const core = await bundle(`import { createEditor } from '${dist}/core.js'\ncreateEditor(document.body)\n`)
   const withTable = await bundle(
     `import { createEditor } from '${dist}/core.js'\nimport { table } from '${dist}/features.js'\ncreateEditor(document.body, { use: [table] })\n`,
   )
@@ -59,20 +59,20 @@ try {
     `import { createEditor } from '${dist}/core.js'\nimport { standard } from '${dist}/features.js'\ncreateEditor(document.body, { use: [standard] })\n`,
   )
   const withAll = await bundle(
-    `import { createEditor } from '${dist}/core.js'\nimport { all } from '${dist}/features.js'\ncreateEditor(document.body, { use: [all] })\n`,
+    `import { createEditor } from '${dist}/core.js'\nimport { allFeatures } from '${dist}/features.js'\ncreateEditor(document.body, { use: [allFeatures] })\n`,
   )
   const full = await bundle(`import { createEditor } from '${dist}/index.js'\ncreateEditor(document.body)\n`)
-  console.log(`size: /core basics ${kB(basics.gzip)} (limit ${kB(LIMIT)}) · /core + table ${kB(withTable.gzip)} · /core + essentials ${kB(withEssentials.gzip)} · /core + standard ${kB(withStandard.gzip)} · /core + all ${kB(withAll.gzip)} · full import ${kB(full.gzip)} (gzip)`)
-  if (basics.gzip > LIMIT) errors.push(`/core with only the basics is ${kB(basics.gzip)}, over ${kB(LIMIT)}`)
-  if (basics.js.includes('editor-toolbar editor-context-toolbar')) errors.push('/core with only the basics contains the floating toolbar (only features that use it should import contextToolbar)')
+  console.log(`size: /core alone ${kB(core.gzip)} (limit ${kB(LIMIT)}) · /core + table ${kB(withTable.gzip)} · /core + essentials ${kB(withEssentials.gzip)} · /core + standard ${kB(withStandard.gzip)} · /core + allFeatures ${kB(withAll.gzip)} · full import ${kB(full.gzip)} (gzip)`)
+  if (core.gzip > LIMIT) errors.push(`/core alone is ${kB(core.gzip)}, over ${kB(LIMIT)}`)
+  if (core.js.includes('editor-toolbar editor-context-toolbar')) errors.push('/core alone contains the floating toolbar (only features that use it should import contextToolbar)')
   for (const feature of Object.keys(markers)) {
-    if (has(basics.js, feature)) errors.push(`/core with only the basics contains ${feature}`)
+    if (has(core.js, feature)) errors.push(`/core alone contains ${feature}`)
     if (feature !== 'table' && has(withTable.js, feature)) errors.push(`/core + table contains ${feature}`)
     if (has(withEssentials.js, feature)) errors.push(`/core + essentials contains ${feature}`) // none of the markers is in essentials
     if (has(withStandard.js, feature) !== inStandard.includes(feature)) errors.push(`/core + standard ${inStandard.includes(feature) ? 'is missing' : 'contains'} ${feature}`)
   }
   if (!has(withTable.js, 'table')) errors.push('/core + table is missing the table code (marker not found: check the size check)')
-  for (const feature of Object.keys(markers)) if (!has(withAll.js, feature)) errors.push(`/core + all is missing ${feature}`)
+  for (const feature of Object.keys(markers)) if (!has(withAll.js, feature)) errors.push(`/core + allFeatures is missing ${feature}`)
   if (!has(full.js, 'dragHandle')) errors.push('the full import is missing features (marker not found: check the size check)')
   // The theme needs light-dark() as written (a build workaround breaks the default "follow the page" theme: vite.config cssTarget)
   const css = readFileSync(`${dist}/style.css`, "utf8")
@@ -88,7 +88,7 @@ try {
     if (/^\s*(?:import|export)\b[^'"\n]*["'](?![./])|\bimport\(\s*["'](?![./])/m.test(js)) errors.push(`dist/browser/${file} has a bare import (a browser can't load it without a bundler)`)
   }
   const browserCore = ['core.js', ...browserFiles.filter((f) => readFileSync(`${dist}/browser/core.js`, 'utf8').includes(String(f).replace(/\\/g, '/')))]
-  console.log(`browser build: core with the basics ${kB(browserCore.reduce((n, f) => n + gzipSync(readFileSync(`${dist}/browser/${f}`)).length, 0))} · ${browserFiles.length} files (gzip, ProseMirror included)`)
+  console.log(`browser build: core alone ${kB(browserCore.reduce((n, f) => n + gzipSync(readFileSync(`${dist}/browser/${f}`)).length, 0))} · ${browserFiles.length} files (gzip, ProseMirror included)`)
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

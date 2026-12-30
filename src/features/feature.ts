@@ -136,7 +136,7 @@ export type Shortcut = [group: 'Text' | 'Blocks & lists' | 'Editing' | 'While ty
 export interface Feature<S = true> {
   /** The config key: 'underline' → `features: { underline: true }`. */
   name: string
-  /** true = on unless the user sets `false` (basic features). false = opt-in (new features). */
+  /** true = on unless the user sets `false` (core features). false = opt-in (new features). */
   defaultOn: boolean
   /** Turns the user's value (`true` or an options object) into settings. Throw on a bad value. Without it: `true`. */
   settings?: (value: unknown) => S
@@ -146,7 +146,7 @@ export interface Feature<S = true> {
   marks?: (settings: S) => Record<string, MarkSpec>
   /** Settings this feature adds to paragraphs and headings (e.g. `align`). */
   blockStyles?: (settings: S) => Record<string, BlockStyle>
-  /** Keyboard shortcuts, e.g. { 'Mod-u': ... }. A key several features use is tried in feature order (`allFeatures`) until one acts. */
+  /** Keyboard shortcuts, e.g. { 'Mod-u': ... }. A key several features use is tried in feature order (`featureList`) until one acts. */
   keys?: (schema: Schema, settings: S) => Record<string, Command>
   /** Extra ProseMirror plugins, e.g. undo history. `controls` = every enabled feature's toolbar controls (for the menu bar). */
   plugins?: (schema: Schema, settings: S, controls: Record<string, ToolbarControl>) => Plugin[]

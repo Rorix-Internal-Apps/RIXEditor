@@ -100,6 +100,7 @@ button, input { color: inherit; }
 .preset b { display: block; margin-bottom: 4px; }
 .preset small { color: var(--muted); }
 .preset[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.preset-change { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; vertical-align: 2px; }
 .builder { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); height: 640px; overflow: hidden; }
 
 /* left: a fixed head (import, theme, search) over a list that scrolls, its edges fading instead of cutting chips */
@@ -108,7 +109,6 @@ button, input { color: inherit; }
 .pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .pane[hidden] { display: none; }
 .picker-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
-.picker .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .groups {
   flex: 1; min-height: 0; overflow-y: auto; padding: 6px 20px 28px;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
@@ -117,6 +117,16 @@ button, input { color: inherit; }
 }
 .label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .group .label { display: block; margin: 16px 0 8px; }
+/* a feature group's heading: "4 of 11" and quiet Select all · Clear on the right (hidden while searching) */
+.group-head { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; min-height: 24px; }
+.group-head .label { margin: 0; }
+.group-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.group-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.group-action { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; padding: 3px 6px; border-radius: 6px; }
+.group-action:hover { background: var(--accent-soft); }
+.group-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.group-dot { color: var(--muted); font-size: 12px; }
+.group-action[hidden], .group-dot[hidden], .searching .group-actions { display: none; }
 .seg { display: inline-flex; background: var(--track); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
 .seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); font-weight: 600; }

@@ -106,7 +106,7 @@ import { createEditor } from '@rorix/rixeditor'
 createEditor(el, { features: { table: true, link: true } })
 ```
 
-**2. Only what you use** (smallest bundle). `/core` has the basics (paragraphs, headings, bold, italic, lists,
+**2. Only what you use** (smallest bundle). `/core` has the core features (paragraphs, headings, bold, italic, lists,
 line break, undo/redo); add other features with `use`, imported from `/features`. Only those end up in your app:
 
 ```js
@@ -123,7 +123,7 @@ createEditor(el, {
 - The order of `use` doesn't matter. A feature named in `features` but not in `use` throws
   `"table" is not loaded: import { table } from '@rorix/rixeditor/features' and add it to use`.
 - Feature names in `/features` are the same as the `features` keys (`textColor`, `codeBlock`, `dragHandle`…).
-**Presets** (ready-made groups, `/core` only): `essentials`, `standard` and `all`, imported from `/features` like a feature.
+**Presets** (ready-made groups, `/core` only): `essentials`, `standard` and `allFeatures`, imported from `/features` like a feature.
 
 ```js
 import { createEditor } from '@rorix/rixeditor/core'
@@ -143,28 +143,28 @@ createEditor(el, {
   pasteFromDocuments, placeholder.
 - `standard` (articles, documents): `essentials` + textColor, highlight, alignment, checklist, codeBlock, table,
   specialCharacters, findReplace, wordCount.
-- `all`: every feature. "Everything except a few": `use: [all]` and `features: { emoji: false, columns: false }`.
+- `allFeatures`: every feature. "Everything except a few": `use: [allFeatures]` and `features: { emoji: false, columns: false }`.
   About the size of the full import (~84 kB).
 
 ```js
-import { all } from '@rorix/rixeditor/features'
+import { allFeatures } from '@rorix/rixeditor/features'
 
 createEditor(el, {
-  use: [all],
+  use: [allFeatures],
   features: { emoji: false, image: { upload: myAdapter } },   // a few off; the data ones get their data
 })
 ```
 
 - Features that need data from your app (image, file, mentions, templates, styles) are not in `essentials` or
-  `standard`: add them yourself. In `all` they do nothing until you give them their data (image inserts by address,
+  `standard`: add them yourself. In `allFeatures` they do nothing until you give them their data (image inserts by address,
   mentions shows no suggestions, templates and styles have no list).
 - A feature turned off with `false` is still downloaded (it's part of the preset). For the smallest bundle, list
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 21 kB, with a table about 26 kB,
-  with `essentials` about 27 kB, with `standard` about 39 kB, with `all` about 84 kB, the full import about 84 kB. `npm run build` checks that `/core` stays under 22 kB.
-  What an app really downloads (minified, gzip, ProseMirror included): about 91 kB for the basics, 121 kB with
+- Size (our code, gzip; ProseMirror comes on top): `/core` alone about 21 kB, with a table about 26 kB,
+  with `essentials` about 27 kB, with `standard` about 39 kB, with `allFeatures` about 84 kB, the full import about 84 kB. `npm run build` checks that `/core` stays under 22 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 91 kB for the core features, 121 kB with
   `standard`, 165 kB with everything (`npm run sizes:demo` measures these for the demo site).
 
 ## Without a build tool
@@ -188,10 +188,10 @@ import { mentions, strikethrough } from '/vendor/rixeditor/browser/features.js'
 const editor = createEditor(document.getElementById('editor'), { use: [mentions, strikethrough], features: { mentions: { /* … */ } } })
 ```
 
-- Three entries, as with npm: `index.js` (every feature), `core.js` (the basics + `use`) and `features.js` (the
+- Three entries, as with npm: `index.js` (every feature), `core.js` (the core features + `use`) and `features.js` (the
   opt-in features and presets). They share their chunks in `chunks/`, so ProseMirror is downloaded once; keep the
   folder together.
-- `core.js` with the basics is about 90 kB (gzip, ProseMirror included); `features.js` brings every opt-in feature
+- `core.js` alone is about 90 kB (gzip, ProseMirror included); `features.js` brings every opt-in feature
   (about 64 kB more), whichever you `use`. With a bundler, `@rorix/rixeditor/core` stays the smaller choice.
 - It runs under a strict Content Security Policy too: see the next section.
 
@@ -291,7 +291,7 @@ For exact control, every colour, the fonts and the text area's padding are CSS v
 The defaults meet WCAG AA contrast in both themes (a test checks it). Colours people pick for their text (text colour, highlight) are content: they stay as chosen in both themes. Highlighted text without a text colour is dark (`--re-highlight-text`) in both themes, so it stays readable on the light highlight colours.
 
 ## Configuration
-The basics are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo, and `keepUnknown`: HTML that no feature reads (a `class`, a `<span class="marker">`, an `<aside>` box, `<video>`) is kept on load and paste, cleaned and still editable; `keepUnknown: false` drops it. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
+The core features are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo, and `keepUnknown`: HTML that no feature reads (a `class`, a `<span class="marker">`, an `<aside>` box, `<video>`) is kept on load and paste, cleaned and still editable; `keepUnknown: false` drops it. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
 
 ```js
 createEditor(el, {
@@ -589,7 +589,7 @@ function send() {
   checklist on, Ctrl/Cmd+Enter then sends instead of ticking.)
 - Phones: Enter on the on-screen keyboard sends too. Many chat apps prefer a Send button there: create the editor
   with `submit` only on devices with a real keyboard if you want that.
-- With `/core`: `use: [submit]` (from `/features`). `submit: true` (e.g. from `use: [all]`) does nothing.
+- With `/core`: `use: [submit]` (from `/features`). `submit: true` (e.g. from `use: [allFeatures]`) does nothing.
 - Your own emoji picker or quick replies: `editor.insertText('😀')` types at the cursor, then `editor.focus()`.
 
 ## Chat box layouts

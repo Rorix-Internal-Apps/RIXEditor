@@ -1,4 +1,4 @@
-import { allFeatures } from './features/index.js'
+import { featureList } from './features/index.js'
 import { allFeaturesOn, type Features } from './config.js'
 import { createSchema } from './core/schema.js'
 import { createEditorWith, htmlToContentWith, readContent, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
@@ -8,7 +8,7 @@ import { type Content, browserDocument, docToFragment, docToHTML } from './conte
 // For a smaller bundle with only the features you use, see core-entry.ts (@rorix/rixeditor/core).
 
 /** The schema with every feature on: it can read any content any editor saved. */
-const active = allFeaturesOn(allFeatures)
+const active = allFeaturesOn(featureList)
 export const schema = createSchema(active)
 export { CONTENT_VERSION, type Content, type DocJSON } from './content.js'
 export type { Features, HeadingLevel, ToolbarItem, StyleOption, TemplateOption, ColorOption, ColorConfig, CodeLanguage, BulletListStyle, NumberedListStyle, NewTabMode, CharacterGroup, EmojiGroup, UploadAdapter, VideoProvider, MentionItem, Mention, MentionTrigger, MentionsConfig, FileInfo, FileOptions } from './config.js'
@@ -21,7 +21,7 @@ export type { CustomButton, Editor, EditorOptions, LoadOptions, Repaired, ShowOp
 /** The schema and features to read with: every feature, or without those `features` turns off. */
 const reading = (features?: Features) => {
   if (!features) return { schema, active }
-  const on = allFeaturesOn(allFeatures, features)
+  const on = allFeaturesOn(featureList, features)
   return { schema: createSchema(on), active: on }
 }
 export { mentionsOf } from './features/mentions.js'
@@ -55,7 +55,7 @@ export function contentToDOM(content: Content | string, { features, document: pa
  * your editor's `features`: only what they support is kept, so the JSON loads in that editor. Browser only.
  */
 export const htmlToContent = (html: string, { features }: { features?: EditorOptions['features'] } = {}): Content =>
-  htmlToContentWith(html, features, allFeatures)
+  htmlToContentWith(html, features, featureList)
 
 /**
  * Saved JSON that doesn't load any more (e.g. a feature you turned off, a bad link) â†’ what can be kept, as content
@@ -64,10 +64,10 @@ export const htmlToContent = (html: string, { features }: { features?: EditorOpt
  * Unknown parts are removed, their text kept; the rest is cleaned like `setContent(html)`. Browser only.
  */
 export const repairContent = (content: Content, { features }: { features?: EditorOptions['features'] } = {}): Repaired =>
-  repairContentWith(content, features, allFeatures)
+  repairContentWith(content, features, featureList)
 
 
 /** Creates an editor in `element` (its box sets the editor's size). */
 export function createEditor(element: HTMLElement, options: EditorOptions = {}): Editor {
-  return createEditorWith(element, options, allFeatures)
+  return createEditorWith(element, options, featureList)
 }

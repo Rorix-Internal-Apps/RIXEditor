@@ -28,8 +28,8 @@ describe('slashMenu (opt-in)', () => {
     expect(shown(view)).toEqual(['Heading 1', 'Heading 2', 'Heading 3', 'Bullet list', 'Numbered list', 'Checklist', 'Quote', 'Code block', 'Horizontal line', 'Table'])
     expect(menu(view).getAttribute('role')).toBe('listbox')
     expect(view.dom.getAttribute('aria-activedescendant')).toBe(menu(view).querySelector('[aria-selected="true"]')!.id)
-    const basic = type(setup('<p></p>', { slashMenu: true }), '/')
-    expect(shown(basic)).toEqual(['Heading 1', 'Heading 2', 'Heading 3', 'Bullet list', 'Numbered list'])
+    const plain = type(setup('<p></p>', { slashMenu: true }), '/')
+    expect(shown(plain)).toEqual(['Heading 1', 'Heading 2', 'Heading 3', 'Bullet list', 'Numbered list'])
   })
 
   it('typing filters (by name too); Enter inserts and removes the /text', () => {

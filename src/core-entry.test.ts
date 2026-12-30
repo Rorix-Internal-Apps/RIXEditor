@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createEditor, contentToDOM, contentToHTML, htmlToContent, repairContent } from './core-entry.js'
 import * as optional from './features-entry.js'
 import { createEditor as createFullEditor } from './index.js'
-import { allFeatures } from './features/index.js'
-import { basicFeatures } from './features/basics.js'
+import { featureList } from './features/index.js'
+import { coreFeatures } from './features/coreFeatures.js'
 import { FEATURE_ORDER } from './features/order.js'
 import { labels } from './testing.js'
 
@@ -18,8 +18,8 @@ const make = (options: Parameters<typeof createEditor>[1] = {}) => {
   return { el, editor: createEditor(el, options) }
 }
 
-describe('@rorix/rixeditor/core (basics + use)', () => {
-  it('without use: only the basics, the same toolbar as the full import with nothing turned on', () => {
+describe('@rorix/rixeditor/core (core features + use)', () => {
+  it('without use: only the core features, the same toolbar as the full import with nothing turned on', () => {
     const { el } = make()
     const full = document.createElement('div')
     createFullEditor(full)
@@ -32,7 +32,7 @@ describe('@rorix/rixeditor/core (basics + use)', () => {
     expect(() => make({ features: { nope: true } as never })).toThrow('Unknown feature "nope"')
   })
 
-  it('use turns a feature on; features gives its settings or turns it off; basics can still be turned off', () => {
+  it('use turns a feature on; features gives its settings or turns it off; core features can still be turned off', () => {
     const { el } = make({ use: [table, link] })
     expect(labels(el)).toContain('Insert table')
     expect(labels(el)).toContain('Link (Ctrl/Cmd+K)')
@@ -80,13 +80,13 @@ describe('@rorix/rixeditor/core (basics + use)', () => {
     expect(() => make({ use: [[table, 'x']] as never })).toThrow('use must be a list of features')
   })
 
-  it('all: every opt-in feature on; features turns a few off or gives the data ones their settings', () => {
-    const { el } = make({ use: [optional.all], features: { emoji: false, mentions: [{ id: 'u1', label: 'Ada' }] } })
+  it('allFeatures: every opt-in feature on; features turns a few off or gives the data ones their settings', () => {
+    const { el } = make({ use: [optional.allFeatures], features: { emoji: false, mentions: [{ id: 'u1', label: 'Ada' }] } })
     const shown = labels(el)
     for (const name of ['Insert table', 'Find and replace (Ctrl/Cmd+F)', 'Subscript (Ctrl/Cmd+,)', 'Fullscreen (Escape to exit)']) expect(shown).toContain(name)
     expect(shown.some((l) => l.startsWith('Emoji'))).toBe(false)
     expect(el.querySelector('.editor-drag-handle')).not.toBeNull()
-    expect(() => make({ use: [optional.all], limit: { characters: 10 } })).not.toThrow() // limit is in all too
+    expect(() => make({ use: [optional.allFeatures], limit: { characters: 10 } })).not.toThrow() // limit is in allFeatures too
   })
 
   it('contentToHTML takes a preset in use like the editor', () => {
@@ -122,13 +122,13 @@ describe('@rorix/rixeditor/core (basics + use)', () => {
 })
 
 describe('feature lists', () => {
-  it('/features exports every opt-in feature under its config name; with the basics that is every feature', () => {
+  it('/features exports every opt-in feature under its config name; with the core features that is every feature', () => {
     // (presets are lists, not features)
-    const features = Object.entries(optional).filter(([, f]) => typeof f === 'object' && !Array.isArray(f)) as [string, (typeof allFeatures)[number]][]
+    const features = Object.entries(optional).filter(([, f]) => typeof f === 'object' && !Array.isArray(f)) as [string, (typeof featureList)[number]][]
     for (const [name, feature] of features) expect(feature.name).toBe(name)
-    const names = [...basicFeatures, ...features.map(([, f]) => f)].map((f) => f.name).sort()
-    expect(names).toEqual(allFeatures.map((f) => f.name).sort())
-    expect(features.some(([, f]) => f.defaultOn)).toBe(false) // basics aren't in /features
+    const names = [...coreFeatures, ...features.map(([, f]) => f)].map((f) => f.name).sort()
+    expect(names).toEqual(featureList.map((f) => f.name).sort())
+    expect(features.some(([, f]) => f.defaultOn)).toBe(false) // core features aren't in /features
     expect(typeof optional.mentionsOf).toBe('function') // the one helper
   })
 
@@ -140,16 +140,16 @@ describe('feature lists', () => {
     expect(Object.isFrozen(optional.standard)).toBe(true) // shared by every editor: can't be changed by one app
   })
 
-  it('all: every /features feature exactly once, frozen, no basics', () => {
+  it('allFeatures: every /features feature exactly once, frozen, no core features', () => {
     const features = Object.values(optional).filter((f) => typeof f === 'object' && !Array.isArray(f))
-    expect([...optional.all].sort((a, b) => a.name.localeCompare(b.name))).toEqual([...features].sort((a, b) => (a as AnyFeature).name.localeCompare((b as AnyFeature).name)))
-    expect(Object.isFrozen(optional.all)).toBe(true)
+    expect([...optional.allFeatures].sort((a, b) => a.name.localeCompare(b.name))).toEqual([...features].sort((a, b) => (a as AnyFeature).name.localeCompare((b as AnyFeature).name)))
+    expect(Object.isFrozen(optional.allFeatures)).toBe(true)
   })
 
-  it('FEATURE_ORDER names every feature exactly once, and allFeatures follows it', () => {
-    expect([...FEATURE_ORDER].sort()).toEqual(allFeatures.map((f) => f.name).sort())
+  it('FEATURE_ORDER names every feature exactly once, and featureList follows it', () => {
+    expect([...FEATURE_ORDER].sort()).toEqual(featureList.map((f) => f.name).sort())
     expect(new Set(FEATURE_ORDER).size).toBe(FEATURE_ORDER.length)
-    expect(allFeatures.map((f) => f.name)).toEqual(FEATURE_ORDER)
+    expect(featureList.map((f) => f.name)).toEqual(FEATURE_ORDER)
   })
 })
 

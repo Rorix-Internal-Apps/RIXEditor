@@ -166,7 +166,7 @@ const MESSAGE =
   'ai must be true or { endpoint or run, actions?, custom?, context?, format?, shortcut?, timeout?, headers?, credentials?, beforeSend?, onResult?, messages? }'
 
 function settingsOf(value: unknown): Settings | null {
-  if (value === true) return null // on, but nothing to connect to: no button (e.g. `use: [all]`)
+  if (value === true) return null // on, but nothing to connect to: no button (e.g. `use: [allFeatures]`)
   const v = (value ?? {}) as AIConfig
   const fail = (ok: unknown) => {
     if (!ok) throw new RangeError(MESSAGE)
@@ -551,7 +551,7 @@ function aiPlugin(schema: Schema, s: Settings): Plugin {
  * AI hook (opt-in): `features: { ai: { endpoint: '/api/ai' } }` or `{ run }`. ✨ button, Ctrl/Cmd+J and "/ai" open a panel
  * under the selection (or the cursor's paragraph): pick an action or ask; the answer streams in, then Replace, Insert below
  * or Discard (one Undo step). On an empty line it writes new text. No AI code or keys in the package: see docs/AI.md.
- * `true` = on with nothing to connect (no button), e.g. `use: [all]`.
+ * `true` = on with nothing to connect (no button), e.g. `use: [allFeatures]`.
  */
 export const ai: Feature<Settings | null> = {
   name: 'ai',

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEditor } from '../index.js'
 import { resolveFeatures, type Features } from '../config.js'
-import { allFeatures } from './index.js'
+import { featureList } from './index.js'
 import { mentions } from './mentions.js'
 import { submit } from './submit.js'
 import { ctrl, key, press, type, typingView, viewHTML } from '../testing.js'
@@ -21,9 +21,9 @@ afterEach(() => vi.useRealTimers())
 
 describe('submit (opt-in)', () => {
   it('is off by default; the config is checked', () => {
-    expect(resolveFeatures({}, allFeatures).some((f) => f.feature.name === 'submit')).toBe(false)
-    const make = (value: unknown) => () => resolveFeatures({ submit: value } as Features, allFeatures)
-    expect(make(true)).not.toThrow() // on, nothing to call (use: [all])
+    expect(resolveFeatures({}, featureList).some((f) => f.feature.name === 'submit')).toBe(false)
+    const make = (value: unknown) => () => resolveFeatures({ submit: value } as Features, featureList)
+    expect(make(true)).not.toThrow() // on, nothing to call (use: [allFeatures])
     expect(make({ onSubmit: () => {}, key: 'Mod-Enter' })).not.toThrow()
     for (const bad of [{}, { onSubmit: 'x' }, { onSubmit: () => {}, key: 'Space' }]) expect(make(bad)).toThrow(RangeError)
   })

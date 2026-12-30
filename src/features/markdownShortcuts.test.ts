@@ -44,12 +44,12 @@ describe('markdownShortcuts (opt-in)', () => {
   })
 
   it('only for features that are on', () => {
-    const basics = { markdownShortcuts: true } as Features
-    expect(html(type(setup('<p></p>', basics), '> a'))).toBe('<p>&gt; a</p>')
-    expect(html(type(setup('<p></p>', basics), '[ ] a'))).toBe('<p>[ ] a</p>')
-    expect(html(type(setup('<p></p>', basics), '---'))).toBe('<p>---</p>')
-    expect(html(type(setup('<p></p>', basics), '`a`'))).toBe('<p>`a`</p>')
-    expect(html(type(setup('<p></p>', basics), '# a'))).toBe('<h1>a</h1>')
+    const plain = { markdownShortcuts: true } as Features
+    expect(html(type(setup('<p></p>', plain), '> a'))).toBe('<p>&gt; a</p>')
+    expect(html(type(setup('<p></p>', plain), '[ ] a'))).toBe('<p>[ ] a</p>')
+    expect(html(type(setup('<p></p>', plain), '---'))).toBe('<p>---</p>')
+    expect(html(type(setup('<p></p>', plain), '`a`'))).toBe('<p>`a`</p>')
+    expect(html(type(setup('<p></p>', plain), '# a'))).toBe('<h1>a</h1>')
   })
 
   it('Backspace right after a shortcut puts the typed text back', () => {
