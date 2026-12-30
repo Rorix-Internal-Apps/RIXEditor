@@ -471,7 +471,7 @@ describe('toolbar', () => {
     expect(blocks()).toEqual(['paragraph'])
   })
 
-  it('Ctrl/Cmd+Shift+8 / 7 make a bullet / numbered list (as in Google Docs), whatever the keyboard layout', () => {
+  it('Ctrl/Cmd+Shift+8 / 7 make a bullet / numbered list, whatever the keyboard layout', () => {
     const { el, blocks } = setup()
     const key = (box: HTMLElement, init: KeyboardEventInit) => box.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
     const shiftDigit = (digit: number, k: string) => key(el, { key: k, code: `Digit${digit}`, keyCode: 48 + digit, ctrlKey: true, shiftKey: true })
@@ -1150,7 +1150,7 @@ describe('onFiles: pasted and dropped files no feature takes go to the app', () 
     el.querySelector('.ProseMirror')!.dispatchEvent(event)
     return event
   }
-  /** A paste of files; `text` adds HTML and text, like Word (which adds a picture of the copied text). */
+  /** A paste of files; `text` adds HTML and text, as word processors do (with a picture of the copied text). */
   const paste = (el: HTMLElement, files: File[], text = '') => {
     const event = new Event('paste', { bubbles: true, cancelable: true })
     const data: Record<string, string> = text ? { 'text/html': `<p>${text}</p>`, 'text/plain': text } : {}
@@ -1187,11 +1187,11 @@ describe('onFiles: pasted and dropped files no feature takes go to the app', () 
     el.remove()
   })
 
-  it('a paste with text (Word) pastes the text; read-only and a removed listener get nothing', () => {
+  it('a paste with text (from a document) pastes the text; read-only and a removed listener get nothing', () => {
     const { el, editor, got, remove, messages } = setup()
-    paste(el, [png], 'From Word')
+    paste(el, [png], 'From a document')
     expect(got).not.toHaveBeenCalled()
-    expect(editor.getText()).toContain('From Word')
+    expect(editor.getText()).toContain('From a document')
     editor.setEditable(false)
     drop(el, [pdf])
     expect(got).not.toHaveBeenCalled()

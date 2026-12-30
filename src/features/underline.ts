@@ -9,7 +9,7 @@ export const underline: Feature = {
   defaultOn: false,
   marks: () => ({
     underline: {
-      // <u>, or the inline style that Google Docs and Word use. The style itself is never kept.
+      // <u>, or the inline style that word processors use. The style itself is never kept.
       // consuming: false = other rules (e.g. strikethrough) may also read the same text-decoration.
       parseDOM: [{ tag: 'u' }, { style: 'text-decoration', consuming: false, getAttrs: (value: string) => (value.includes('underline') ? null : false) }],
       toDOM: () => ['u', 0],

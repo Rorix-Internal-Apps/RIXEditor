@@ -288,7 +288,7 @@ function cardView(type: NodeType) {
 const MESSAGE = "linkPreview must be true or { fetch: (url) => Promise<{ title, description?, image?, siteName?, icon? } | null>, place?: 'bottom' | 'inline', timeout?: ms }"
 
 /**
- * Link preview cards, like Slack: pasted links (anywhere in the line, several at once) and new links (typed + auto-linked, Ctrl/Cmd+K) get a card with the
+ * Link preview cards: pasted links (anywhere in the line, several at once) and new links (typed + auto-linked, Ctrl/Cmd+K) get a card with the
  * page's title, description, picture, site name and icon. The app's `fetch(url)` asks its server (browsers can't read
  * other sites); no answer within `timeout` (8 s), no card, the link stays. `place: 'bottom'` (default): the cards sit
  * together at the end, side by side, and follow their links; `'inline'`: under their line. While editing a card is a

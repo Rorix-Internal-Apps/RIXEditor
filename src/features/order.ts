@@ -59,7 +59,7 @@ export const FEATURE_ORDER = [
   'formatPainter', // Escape: cancels the painter (before fullscreen)
   'print',
   'sourceView',
-  'pasteFromOffice',
+  'pasteFromDocuments',
   'menuBar',
   'spellCheck',
   'styles',

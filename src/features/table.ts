@@ -91,7 +91,7 @@ function safeCell(spec: NodeSpec, allowed: (hex: string | null) => string | null
 
 /**
  * A cell's colour from HTML: its own, else its row's or table's (a colour on a row or table fills its cells), from
- * `background-color` / `background` or the old `bgcolor` attribute: what any editor, Word or a web page writes.
+ * `background-color` / `background` or the old `bgcolor` attribute: what editors, word processors and web pages write.
  */
 function cellColor(dom: HTMLElement): string | null {
   for (const el of [dom, dom.closest('tr'), dom.closest('table')] as (HTMLElement | null)[]) {

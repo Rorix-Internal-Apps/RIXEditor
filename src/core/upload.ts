@@ -119,7 +119,7 @@ const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Fil
 /**
  * Pasted and dropped files (core, always on): each goes to the first feature that `accepts` it; the rest go to the
  * app's `onFiles` listeners, else a dropped one gets "isn't allowed" in the text (× closes it) and a paste falls back
- * to the clipboard's text. A paste with HTML and text (Word, Excel and Google Docs add a picture of the copied text)
+ * to the clipboard's text. A paste with HTML and text (word processors and spreadsheets add a picture of the copied text)
  * is text: its files no feature took are left out. The browser never opens a file dropped anywhere on the editor (it
  * would leave the page and lose the text): over the toolbar or a read-only text the pointer shows "not allowed" and
  * the drop does nothing.

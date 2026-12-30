@@ -1,14 +1,14 @@
 import { Plugin } from 'prosemirror-state'
 import type { Feature } from './feature.js'
 
-/** HTML copied from Word or Google Docs (they mark their clipboard HTML in these ways). */
-const OFFICE = /urn:schemas-microsoft-com|class="?Mso|mso-list|docs-internal-guid/i
+/** HTML copied from word processors or online documents (they mark their clipboard HTML in these ways). */
+const DOCUMENT = /mso-|class="?Mso|docs-internal-guid/i
 
 /**
- * Word writes list items as paragraphs (`<p style="mso-list:l0 level2 lfo1">` with a fake "·" or "1." in a
+ * Desktop word processors write list items as paragraphs (`<p style="mso-list:l0 level2 lfo1">` with a fake "·" or "1." in a
  * `mso-list:Ignore` span). Turns each run of them back into real, nested `<ul>` / `<ol>` lists.
  */
-function wordLists(body: HTMLElement) {
+function listParagraphs(body: HTMLElement) {
   const doc = body.ownerDocument
   let stack: { level: number; list: HTMLElement }[] = []
   let expected: Element | null = null // the paragraph that would continue the current list
@@ -40,10 +40,10 @@ function wordLists(body: HTMLElement) {
 const TEXT_STYLE = /^(color|background(-color)?|font-(size|family|weight|style)|text-decoration(-line)?|vertical-align|text-align|line-height|list-style-type)$/
 
 /**
- * Office's own layout, which keepUnknown would otherwise keep: classes (MsoNormal…), list indents and margins, mso-*
+ * The documents' own layout, which keepUnknown would otherwise keep: classes (MsoNormal…), list indents and margins, mso-*
  * styles, lang, ids, dir="ltr" on every line. Only the text styles above stay, for the features to read.
  */
-function officeLayout(body: HTMLElement) {
+function documentLayout(body: HTMLElement) {
   for (const el of body.querySelectorAll('*')) {
     for (const name of ['class', 'lang', 'id']) el.removeAttribute(name)
     if (el.getAttribute('dir')?.toLowerCase() === 'ltr') el.removeAttribute('dir')
@@ -56,30 +56,30 @@ function officeLayout(body: HTMLElement) {
 }
 
 /**
- * Cleans HTML pasted from Word and Google Docs before the schema reads it: Word list paragraphs → real lists;
- * Google Docs' bold-looking wrapper and its lists nested directly in lists → normal HTML. Everything else (fonts,
- * sizes, colours, Office tags) is dropped by the schema as usual; headings, lists, bold / italic / underline, links
+ * Cleans HTML pasted from office documents before the schema reads it: list paragraphs → real lists;
+ * the online editors' bold-looking wrapper and its lists nested directly in lists → normal HTML. Everything else (fonts,
+ * sizes, colours, document tags) is dropped by the schema as usual; headings, lists, bold / italic / underline, links
  * and tables are kept. Opt-in.
  */
-export const pasteFromOffice: Feature = {
-  name: 'pasteFromOffice',
+export const pasteFromDocuments: Feature = {
+  name: 'pasteFromDocuments',
   defaultOn: false,
   plugins: () => [
     new Plugin({
       props: {
         transformPastedHTML(html) {
-          if (!OFFICE.test(html)) return html
+          if (!DOCUMENT.test(html)) return html
           // An inert document: nothing in the pasted HTML runs or loads.
           const body = new DOMParser().parseFromString(html, 'text/html').body
-          wordLists(body)
-          // Google Docs wraps the whole paste in <b style="font-weight:normal" id="docs-internal-guid-…">.
+          listParagraphs(body)
+          // Online documents wrap the whole paste in <b style="font-weight:normal" id="docs-internal-guid-…">.
           for (const wrapper of body.querySelectorAll('b[id^="docs-internal-guid"]')) wrapper.replaceWith(...wrapper.childNodes)
-          // Google Docs nests a sub-list directly in its list (<ul><li/><ul>…): move it into the item before it.
+          // Online documents nest a sub-list directly in a list (<ul><li/><ul>…): move it into the item before it.
           for (const inner of body.querySelectorAll(':is(ul, ol) > :is(ul, ol)')) {
             const item = inner.previousElementSibling
             if (item?.tagName === 'LI') item.append(inner)
           }
-          officeLayout(body)
+          documentLayout(body)
           return body.innerHTML
         },
       },

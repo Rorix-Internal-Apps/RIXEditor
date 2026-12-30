@@ -140,7 +140,7 @@ createEditor(el, {
 ```
 
 - `essentials` (comments, notes): underline, strikethrough, link, autoLink, blockquote, horizontalLine, removeFormat,
-  pasteFromOffice, placeholder.
+  pasteFromDocuments, placeholder.
 - `standard` (articles, documents): `essentials` + textColor, highlight, alignment, checklist, codeBlock, table,
   specialCharacters, findReplace, wordCount.
 - `all`: every feature. "Everything except a few": `use: [all]` and `features: { emoji: false, columns: false }`.
@@ -207,7 +207,7 @@ for styles, no import map, no nonce.
 - **Loading and pasting HTML keep their styles.** Chrome and Safari don't read the styles of HTML parsed under such
   a policy, so the editor reads them from the `style` attribute itself. Only the styles the editor knows are kept,
   with their values checked, as always.
-- **Console messages you may see:** while it reads styled HTML (`setContent(html)`, a paste from a web page or Word),
+- **Console messages you may see:** while it reads styled HTML (`setContent(html)`, a paste from a web page or a word processor),
   Chrome and Safari log "Applying inline style violates…" / "Refused to apply a stylesheet…" for that HTML. That is
   the browser refusing the HTML's own styles in its throwaway copy; the editor still gets them, and nothing is lost.
   If your policy has `report-uri` / `report-to`, these show up there too.
@@ -342,7 +342,7 @@ createEditor(el, {
     findReplace: true,                // Ctrl/Cmd+F: find and replace panel
     formatPainter: true,              // copy text styles to the next selection
     sourceView: true,                 // Source button: edit the HTML (cleaned when you switch back)
-    pasteFromOffice: true,            // paste from Word / Google Docs keeps lists, headings, bold, links, tables
+    pasteFromDocuments: true,         // paste from documents keeps lists, headings, bold, links, tables
     menuBar: true,                    // Edit / View / Insert / Format menus above the toolbar
     spellCheck: { lang: 'en-GB' },    // the browser's spell check (true = browser's language); code is skipped
     styles: [{ label: 'Note box', className: 'note' }], // Styles dropdown: your CSS classes on paragraphs / headings
@@ -474,7 +474,7 @@ it works, but the picture is then stored inside the saved JSON, about 1.37× the
 browser storage or database rows. Use a real upload in a live app.
 
 ## File attachments
-Attach PDFs, Word files, zips… with the paperclip button, paste or drag and drop. Same upload function as images:
+Attach PDFs, documents, zips… with the paperclip button, paste or drag and drop. Same upload function as images:
 ```js
 createEditor(el, {
   features: {
@@ -487,7 +487,7 @@ createEditor(el, {
   },
 })
 ```
-- A file is a small chip in the text, like a word: a tile coloured by type (PDF red, Word blue, Excel green…) and the name. Several fit on one line. Its × (always shown while editing) removes it; so do Backspace and Delete.
+- A file is a small chip in the text, like a word: a tile coloured by type (PDF red, documents blue, spreadsheets green…) and the name. Several fit on one line. Its × (always shown while editing) removes it; so do Backspace and Delete.
 - Hovering its icon or name (mouse), a click, a tap or selecting it shows its details: name, type and size, **Download** and **Open**. In read-only a click opens it in a new tab (Enter too, chips can be reached with Tab), or `onClick(file)` runs instead.
 - Files that aren't in `accept` or are over `maxSize` are never sent: a message shows in the text instead (× closes it).
 - Pictures still go to `image` when it has an `upload`; otherwise they become file chips too.
@@ -507,12 +507,12 @@ const stop = editor.onFiles((files, how) => {   // how: 'paste' or 'drop'
   rest. Leave `image` / `file` uploads off to get every file.
 - Without a listener a dropped file shows "this file type isn't allowed" (× closes it). The browser never opens a
   file dropped on the editor either way.
-- A paste with text and HTML is pasted as text: Word, Excel and Google Docs also put a picture of the copied text on
+- A paste with text and HTML is pasted as text: word processors and spreadsheets also put a picture of the copied text on
   the clipboard, and that picture is not sent to the listener.
 - Nothing happens in read-only. `stop()` removes the listener. Works with `/core` (no feature needed).
 
 ## Link preview
-Pasted and new links get a card with the page's title, text, picture and site, like Slack. Browsers can't read other sites, so your server does it:
+Pasted and new links get a card with the page's title, text, picture and site. Browsers can't read other sites, so your server does it:
 ```js
 createEditor(el, {
   features: {
@@ -537,7 +537,7 @@ createEditor(el, {
 4. Return `{ title, description, image, siteName, icon }`, or `null` when there's no title. Cache per address (a day is fine), `null` too, and limit requests per user.
 5. Optional: copy the picture to your own storage, so cards still show when the site removes it and the site doesn't see your users' visits.
 
-No need to write the page reading yourself: libraries do steps 2–3 (Node `open-graph-scraper` or `metascraper`, Java `jsoup`, Python `BeautifulSoup`, .NET `OpenGraph-Net`), or your server can call a paid service (Microlink, Iframely, LinkPreview.net). Step 1 (no internal addresses) and the cache are still yours. Slack, Teams and LinkedIn do the same on their servers; a web page can't read other sites itself.
+No need to write the page reading yourself: every server language has open-source libraries for steps 2–3 (search "Open Graph" for yours), or your server can call a paid link-preview service. Step 1 (no internal addresses) and the cache are still yours. A web page can't read other sites itself.
 
 ## AI assistant
 Connect your own AI (any service, any server): `features: { ai: { endpoint: '/api/ai' } }`, or `{ run }` for full control. ✨ / Ctrl/Cmd+J / `/ai` open a panel: actions (Fix grammar, Make shorter, Make professional, Translate…, Summarise, Continue writing) or the user's own instruction; the answer streams in, then Replace, Insert below or Discard (one Undo step). On an empty line it writes new text. No AI code or keys in the package. What your server receives and may send back, every option, privacy and the texts: [docs/AI.md](./AI.md).
@@ -558,7 +558,7 @@ createEditor(el, { limit: { characters: 280, counter: false, onLimit: (stats) =>
 
 ## Paste as plain text
 
-- **Ctrl/Cmd+Shift+V** always pastes plain text (Safari on a Mac: **Cmd+Option+Shift+V**, Apple's own shortcut; Cmd+Shift+V does nothing there). Android's "Paste as plain text" works too.
+- **Ctrl/Cmd+Shift+V** always pastes plain text (Safari on a Mac: **Cmd+Option+Shift+V**, the system's own shortcut; Cmd+Shift+V does nothing there). Android's "Paste as plain text" works too.
 - Only the words come in: each line becomes a paragraph (empty lines are dropped), in the style where you paste. No links, pictures, files or formatting. In a code block the text goes in as it is.
 - `paste: { plainText: true }` makes **every** paste plain text, e.g. for a comment box:
 
@@ -865,7 +865,7 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Horizontal line (opt-in) | |
 | Link (opt-in): a popup under the text with Displayed text, Link URL (suggests the document's `#bookmarks`), Open in new tab, Insert. On a link: open / edit / remove. Allowed: `https:`, `http:`, `mailto:`, `tel:`, `#bookmark`; `example.com` gets `https://`, an email gets `mailto:` | Ctrl/Cmd+K · Enter inserts · Escape closes |
 | Auto-link (opt-in): a web address or email becomes a link after a space, Enter or paste; pasting a URL over selected text links it | Ctrl/Cmd+Z right after: undo the link only |
-| Link preview (opt-in): pasted links (anywhere in the line, several at once) and new links (typed, Ctrl/Cmd+K) get a card each, like Slack: together at the end (or under their line). Your server reads the page. See [Link preview](#link-preview) | Ctrl/Cmd+Z after a card appears: remove the card, keep the link |
+| Link preview (opt-in): pasted links (anywhere in the line, several at once) and new links (typed, Ctrl/Cmd+K) get a card each: together at the end (or under their line). Your server reads the page. See [Link preview](#link-preview) | Ctrl/Cmd+Z after a card appears: remove the card, keep the link |
 | ✨ AI assistant (opt-in: `ai: { endpoint }` or `{ run }`): actions or your own instruction on the selection (or paragraph); on an empty line it writes. See [AI assistant](#ai-assistant) | Ctrl/Cmd+J (configurable); `/ai` in the slash menu |
 | Bookmark (opt-in): a small flag in the text; a Name popup to add or rename it; links point to it with `#name` | Enter saves · Escape closes |
 | Insert table (opt-in): a size picker (up to 8 × 10). In a table, tools above it: **Column** (header column, insert left/right, delete), **Row** (header row, insert above/below, delete), **Merge cells** (the selected cells) with ▾ (merge cell up/right/down/left, split cell vertically/horizontally), **Delete table**. Drag a column border to resize | ↓ opens, arrows pick a size, Enter inserts · Tab / Shift+Tab: next / previous cell (Tab in the last cell adds a row) · Alt+F10: into the table tools |
@@ -877,7 +877,7 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Checklist (opt-in): click a box to tick it; HTML has real (disabled) checkboxes | Ctrl/Cmd+Enter: tick / untick · Enter / Tab / Shift+Tab as in lists |
 | List style ▾ joined to Bullet / Numbered list (opt-in `listStyles`): 1 / a / A / i / I, ● / ○ / ■ per list; numbered lists also get Start at and Reverse order | Tab from the styles to the fields · Enter applies · Escape closes |
 | Dropdown: Paragraph, Heading 1–3 (or the levels you configure, up to 6; in a list item: takes the line out of the list) | ↓/↑ open, arrows/Home/End move, Enter picks, Escape closes · Ctrl/Cmd+Alt+1…6 heading, Ctrl/Cmd+Alt+0 paragraph |
-| Bullet list, Numbered list (click again to leave the list; on a heading: turns it into a list item) | Ctrl/Cmd+Shift+8 / 7 (as in Google Docs) · Enter: new item · Enter on empty item: leave list · Tab / Shift+Tab: indent / outdent |
+| Bullet list, Numbered list (click again to leave the list; on a heading: turns it into a list item) | Ctrl/Cmd+Shift+8 / 7 · Enter: new item · Enter on empty item: leave list · Tab / Shift+Tab: indent / outdent |
 | Undo / Redo | Ctrl/Cmd+Z / Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z |
 | Placeholder (opt-in): grey hint text while the editor is empty; never saved | |
 | Markdown in / out (opt-in `markdown: true`): `getMarkdown()` and `setContent(text, { format: 'markdown' })`. See [Markdown](#markdown) | |
@@ -886,7 +886,7 @@ Toolbar buttons show when they are active, and are disabled when they can't be u
 | Find and replace (opt-in): a panel under the toolbar. Matches are highlighted as you type ("2 of 7"); **Match case**, **Whole words**; **Replace** (the current match, then the next) and **Replace all** (one Undo). Read-only: find only | Ctrl/Cmd+F: open · Enter / Shift+Enter: next / previous · Enter in Replace: replace · Escape: close |
 | Format painter (opt-in): click it where the text has the look you want, then select other text: it gets the same text styles (bold, colour, size…; not links, not alignment). Turns off after one use | Select with Shift+arrows: releasing Shift applies it · Escape: cancel |
 | Source view (opt-in): the **Source** button shows the HTML in a plain text box (one block per line). Edit it; switching back cleans it like `setContent(html)` (scripts, unknown tags, unsafe links removed) and is one Undo step. While it's shown, other editing buttons are off; the document follows your typing, so saves stay current | |
-| Paste from Word / Google Docs (opt-in): keeps headings, bullet and numbered lists (nested), bold / italic / underline, links and tables; drops fonts, sizes, colours and Office markup. (Bold and italic written as styles are read in any pasted or loaded HTML.) | |
+| Paste from documents (opt-in; word processors and online documents): keeps headings, bullet and numbered lists (nested), bold / italic / underline, links and tables; drops fonts, sizes, colours and the documents' own markup. (Bold and italic written as styles are read in any pasted or loaded HTML.) | |
 | Styles (opt-in): a **Styles** dropdown with your own looks, e.g. `[{ label: 'Note box', className: 'note' }, { label: 'Warning', className: 'warning' }]`. Puts that CSS class on the paragraph or heading (one at a time; **Normal** removes it); kept when a paragraph becomes a heading. You write the CSS (e.g. `.note { … }`); the menu shows each option in its own look. Only classes in your list are kept from pasted / loaded HTML | |
 | Templates (opt-in): an **Insert template** menu with your ready-made content: `[{ title, description?, icon?, content }]` (`icon` = a short text such as an emoji; `content` = HTML or saved JSON from `getContent()`). Picking one inserts it at the cursor, replacing the selection, in one Undo step; a one-line template joins the current line. Content is cleaned like `setContent` (only what the features that are on support); JSON that doesn't fit throws when the editor is created. A search box appears from 9 templates | Search box: ↓ to the list · Enter: insert the first match · Escape: close |
 | Line break (on by default; `lineBreak: false` turns it off): a new line inside the same paragraph or heading (`<br>`), e.g. for addresses; `<br>` in loaded or pasted HTML is kept (when off, it becomes a space). Not in code blocks or captions | Shift+Enter |

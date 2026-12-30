@@ -43,7 +43,7 @@ describe('subscript (opt-in)', () => {
     expect(editor.getHTML()).toMatch(/^<p><(sup|sub)>2<\/(sup|sub)><\/p>$/) // only one survives
   })
 
-  it('when on: loads from JSON and HTML (<sub>, Google Docs/Word style)', () => {
+  it('when on: loads from JSON and HTML (<sub>, word processor style)', () => {
     const editor = createEditor(document.createElement('div'), { features: { subscript: true }, content: sub })
     expect(editor.getContent()).toEqual(sub)
     editor.setContent('<p>H<span style="vertical-align: sub">2</span>O</p>')

@@ -181,7 +181,7 @@ export const bookmark: Feature = {
         },
       },
       // An empty <a id> or older <a name>, without an href (a link isn't a bookmark). Bad names are dropped.
-      // An anchor around text (some Word HTML) keeps its text and loses the bookmark: a bookmark holds no text.
+      // An anchor around text (some word processors' HTML) keeps its text and loses the bookmark: a bookmark holds no text.
       parseDOM: [
         {
           tag: 'a:not([href])',

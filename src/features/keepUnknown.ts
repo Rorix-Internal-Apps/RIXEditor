@@ -53,7 +53,7 @@ const owned = (inline: boolean): Skip => (prop) => OWNED.test(prop) || (inline &
 const OURS = /^data-(callout|card-|checked|checklist|columns?$|file|language|link-cards?|mention|trigger|video|pm-slice|colwidth)/
 const OUR_CLASS = /^(language|lang)-/
 
-/** Values that only restate the default: what pasted Google Docs / Word text is full of. */
+/** Values that only restate the default: what text pasted from word processors is full of. */
 const JUNK = /^(normal|initial|inherit|unset|revert|transparent|baseline|auto|none|0(px|pt|em|cm|in)?)$/i
 
 /** `a: b; c: d` → [['a', 'b'], ['c', 'd']], with `;` inside quotes or brackets left alone. */

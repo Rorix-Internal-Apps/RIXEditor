@@ -58,7 +58,7 @@ export const lists: Feature = {
     Enter: splitListItem(schema.nodes.list_item), // new item (on an empty item: leave the list)
     Tab: sinkListItem(schema.nodes.list_item), // indent: make it a sub-item of the item above
     'Shift-Tab': liftListItem(schema.nodes.list_item), // outdent
-    'Shift-Mod-7': toggleList(schema.nodes.ordered_list), // as in Google Docs
+    'Shift-Mod-7': toggleList(schema.nodes.ordered_list),
     'Shift-Mod-8': toggleList(schema.nodes.bullet_list),
   }),
   toolbar: (schema) => {

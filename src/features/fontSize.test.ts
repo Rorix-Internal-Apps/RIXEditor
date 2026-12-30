@@ -30,7 +30,7 @@ describe('font size (opt-in)', () => {
     expect(toolbarButton(el, 'Font size').textContent).toBe('Size')
   })
 
-  it('reads px and pt (Word/Google Docs) from HTML; sizes not in the list are dropped; other sizes in JSON are rejected', () => {
+  it('reads px and pt (word processors) from HTML; sizes not in the list are dropped; other sizes in JSON are rejected', () => {
     const editor = createEditor(document.createElement('div'), { features: { fontSize: true } })
     editor.setContent('<p><span style="font-size: 13.5pt">a</span><span style="font-size: 11pt">b</span><span style="font-size: 2em">c</span></p>')
     expect(editor.getContent().doc.content).toEqual([

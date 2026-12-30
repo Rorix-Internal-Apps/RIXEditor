@@ -87,10 +87,8 @@ In any language or framework:
 
 Works with:
 
-- **OpenAI and OpenAI-compatible APIs** (Azure OpenAI, Mistral, Groq, DeepSeek, Together, local servers such as
-  Ollama, vLLM, LM Studio): chat completions with `stream: true`; send the stream back as it is.
-- **Claude (Anthropic)**: the Messages API with `stream: true`; send the stream back as it is.
-- **Gemini (Google)**: `streamGenerateContent?alt=sse`; send the stream back as it is.
+- **Most AI services and local AI servers**: ask for a streamed answer and send the stream back as it is. The
+  common streamed formats (chat completions, messages, generated content parts) are read as they are.
 - **Your company's own AI**: send `text/plain` or `{ "text": "…" }`.
 
 Never put an AI key in the browser: anyone can read it there.

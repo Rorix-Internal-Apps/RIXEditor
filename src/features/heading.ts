@@ -17,7 +17,7 @@ function setHeading(heading: NodeType, level: number): Command {
 /**
  * Headings and the "Paragraph / Heading" dropdown. On by default.
  * Settings: `true` = H1–H3, `{ levels: [1, 2, 4] }` = only those (1–6; an empty list = no headings).
- * Shortcuts (as in Google Docs): Ctrl/Cmd+Alt+1…6 = heading level, Ctrl/Cmd+Alt+0 = paragraph.
+ * Shortcuts: Ctrl/Cmd+Alt+1…6 = heading level, Ctrl/Cmd+Alt+0 = paragraph.
  */
 export const heading: Feature<HeadingLevel[]> = {
   name: 'heading',

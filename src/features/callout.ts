@@ -21,8 +21,8 @@ const setCallout =
   }
 
 /**
- * Callout: a coloured box with an icon (Info, Tip, Warning, Error) around paragraphs, headings and lists, like Notion
- * and Confluence. HTML: `<aside data-callout="warning" role="note">`; the icon and colours come from CSS, so saved
+ * Callout: a coloured box with an icon (Info, Tip, Warning, Error) around paragraphs, headings and lists.
+ * HTML: `<aside data-callout="warning" role="note">`; the icon and colours come from CSS, so saved
  * HTML shows them too. Opt-in.
  */
 export const callout: Feature = {

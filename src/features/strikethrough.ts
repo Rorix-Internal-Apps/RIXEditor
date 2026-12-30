@@ -9,7 +9,7 @@ export const strikethrough: Feature = {
   defaultOn: false,
   marks: () => ({
     strike: {
-      // <s>, the older <strike> and <del>, or the inline style that Google Docs and Word use. The style itself is never kept.
+      // <s>, the older <strike> and <del>, or the inline style that word processors use. The style itself is never kept.
       parseDOM: [
         { tag: 's' },
         { tag: 'strike' },

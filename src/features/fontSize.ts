@@ -4,7 +4,7 @@ import type { Feature } from './feature.js'
 
 export const DEFAULT_FONT_SIZES = [12, 14, 16, 18, 24, 32]
 
-/** "18px" or "13.5pt" (what Word and Google Docs paste) → a whole number of px; null if not a size we can read. */
+/** "18px" or "13.5pt" (what word processors paste) → a whole number of px; null if not a size we can read. */
 function toPx(value: string): number | null {
   const match = /^\s*([\d.]+)\s*(px|pt)\s*$/i.exec(value)
   if (!match) return null

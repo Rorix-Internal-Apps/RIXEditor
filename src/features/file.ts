@@ -70,8 +70,8 @@ function download(view: EditorView, file: FileInfo) {
 }
 
 const extOf = (name: string) => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1].toUpperCase() ?? ''
-const KINDS: Record<string, string> = { PDF: 'PDF', DOC: 'Word document', DOCX: 'Word document', XLS: 'Excel spreadsheet', XLSX: 'Excel spreadsheet', CSV: 'CSV file', PPT: 'PowerPoint', PPTX: 'PowerPoint', ZIP: 'ZIP archive', TXT: 'Text file' }
-/** "PDF · 2.4 MB", "Word document", "File". */
+const KINDS: Record<string, string> = { PDF: 'PDF', DOC: 'Document', DOCX: 'Document', XLS: 'Spreadsheet', XLSX: 'Spreadsheet', CSV: 'CSV file', PPT: 'Presentation', PPTX: 'Presentation', ZIP: 'ZIP archive', TXT: 'Text file' }
+/** "PDF · 2.4 MB", "Document", "File". */
 const describe = (file: FileInfo) => {
   const ext = extOf(file.name)
   const kind = KINDS[ext] ?? (ext ? `${ext} file` : 'File')

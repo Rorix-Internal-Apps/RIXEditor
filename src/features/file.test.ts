@@ -84,7 +84,7 @@ describe('file (opt-in)', () => {
     expect(chip().querySelector('.editor-file-icon svg')).not.toBeNull()
     expect(chip().querySelector('.editor-file-name')!.textContent).toBe('<img src=x onerror=alert(1)>.docx')
     expect(chip().querySelector('img')).toBeNull()
-    expect(chip().getAttribute('aria-label')).toBe('<img src=x onerror=alert(1)>.docx, Word document · 2.4 MB')
+    expect(chip().getAttribute('aria-label')).toBe('<img src=x onerror=alert(1)>.docx, Document · 2.4 MB')
     expect([formatSize(15), formatSize(120 * 1024), formatSize(3 * 1024 * 1024)]).toEqual(['15 B', '120 KB', '3 MB'])
   })
 

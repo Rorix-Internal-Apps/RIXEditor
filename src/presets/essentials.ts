@@ -6,7 +6,7 @@ import { autoLink } from '../features/autoLink.js'
 import { blockquote } from '../features/blockquote.js'
 import { horizontalLine } from '../features/horizontalLine.js'
 import { removeFormat } from '../features/removeFormat.js'
-import { pasteFromOffice } from '../features/pasteFromOffice.js'
+import { pasteFromDocuments } from '../features/pasteFromDocuments.js'
 import { placeholder } from '../features/placeholder.js'
 
 // Ready-made groups of features for `use` in /core: `use: [standard, image]` (or `[...standard, image]`).
@@ -14,7 +14,7 @@ import { placeholder } from '../features/placeholder.js'
 // smallest bundle). Features that need app data (image, file, mentions, templates, styles) are never in a preset.
 // One file per preset, so importing one never pulls in the code of another (bundlers keep a file's top-level data).
 
-/** Simple writing (comments, notes): underline, strikethrough, link, auto-link, quote, line, clear formatting, paste from Word, placeholder. */
+/** Simple writing (comments, notes): underline, strikethrough, link, auto-link, quote, line, clear formatting, paste from documents, placeholder. */
 export const essentials: readonly Feature<any>[] = /*#__PURE__*/ Object.freeze([
-  underline, strikethrough, link, autoLink, blockquote, horizontalLine, removeFormat, pasteFromOffice, placeholder,
+  underline, strikethrough, link, autoLink, blockquote, horizontalLine, removeFormat, pasteFromDocuments, placeholder,
 ])

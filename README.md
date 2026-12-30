@@ -2,7 +2,7 @@
 
 **A fast, modern rich text (WYSIWYG) editor for any web app, with or without a framework.** Free for commercial use (MIT).
 
-`@rorix/rixeditor` is built on [ProseMirror](https://prosemirror.net), with a ready-made toolbar, 59 features you switch on when you need them, and clean JSON to save. Written in TypeScript; no framework needed.
+`@rorix/rixeditor` is built on [ProseMirror](https://prosemirror.net), with a ready-made toolbar, 60 features you switch on when you need them, and clean JSON to save. Written in TypeScript; no framework needed.
 
 [![npm](https://img.shields.io/npm/v/@rorix/rixeditor.svg)](https://www.npmjs.com/package/@rorix/rixeditor)
 [![CI](https://github.com/Rorix-Internal-Apps/RIXEditor/actions/workflows/pages.yml/badge.svg)](https://github.com/Rorix-Internal-Apps/RIXEditor/actions/workflows/pages.yml)
@@ -15,7 +15,7 @@
 ## Why this editor
 
 - **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
-- **Everything included, free:** tables, mentions, paste from Word and Google Docs, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
+- **Everything included, free:** tables, mentions, paste from documents, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
 - **Fast to load:** from 91 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
 - **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
 - **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
@@ -85,7 +85,7 @@ The basics are on by default. Everything else is off until you switch it on: `fe
 | **Insert** | Link, auto-link, link preview cards, bookmark, table, columns, image (with upload), video (YouTube, Vimeo), file attachments, mentions (@), emoji, special characters, templates |
 | **Typing** | Markdown shortcuts (`# `, `- `, `**bold**`), smart typing (— … “ ”), slash menu (`/`), drag blocks to move them |
 | **AI** | Your own AI (any service, any server): fix, shorten, rewrite, translate, summarise, continue or write new text, streamed in; see the [AI guide](./docs/AI.md) |
-| **Tools** | Find and replace, word count, character / word limit, placeholder, source view (HTML), paste from Word and Google Docs, paste as plain text, spell check, print / PDF, fullscreen, menu bar, keyboard shortcuts panel |
+| **Tools** | Find and replace, word count, character / word limit, placeholder, source view (HTML), paste from documents, paste as plain text, spell check, print / PDF, fullscreen, menu bar, keyboard shortcuts panel |
 
 Every feature, setting and shortcut is in the [full guide](./docs/GUIDE.md#features). Try them all in the [live demo](https://rorix-internal-apps.github.io/RIXEditor/).
 

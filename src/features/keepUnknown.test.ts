@@ -226,10 +226,10 @@ describe('keepUnknown: paste', () => {
     done()
   })
 
-  it('from Word / Google Docs with pasteFromOffice: their own layout (Mso classes, indents, dir, ids) is left out', () => {
-    const { el, editor, done } = setup('<p></p>', { pasteFromOffice: true })
-    paste(el, '<html xmlns:o="urn:schemas-microsoft-com:office:office"><body><p class="MsoNormal" style="margin-left:36pt;text-indent:-18pt;mso-pagination:none" lang="EN-US" dir="ltr">Word</p></body></html>')
-    expect(editor.getHTML()).toBe('<p>Word</p>')
+  it('from word processors with pasteFromDocuments: their own layout (classes, indents, dir, ids) is left out', () => {
+    const { el, editor, done } = setup('<p></p>', { pasteFromDocuments: true })
+    paste(el, '<html><body><p class="MsoNormal" style="margin-left:36pt;text-indent:-18pt;mso-pagination:none" lang="EN-US" dir="ltr">Text</p></body></html>')
+    expect(editor.getHTML()).toBe('<p>Text</p>')
     done()
   })
 

@@ -8,7 +8,7 @@ import type { ToolbarButton } from '../features/feature.js'
 
 // Small helpers shared by features.
 
-/** Apple keyboards: Cmd is the shortcut key there (Ctrl elsewhere). */
+/** Mac keyboards: Cmd is the shortcut key there (Ctrl elsewhere). */
 export const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 
 /** Is this text style on at the cursor (or anywhere in the selection)? */

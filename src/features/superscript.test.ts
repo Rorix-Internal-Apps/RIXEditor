@@ -38,7 +38,7 @@ describe('superscript (opt-in)', () => {
     expect(labels(all).slice(3, 6)).toEqual(['Underline (Ctrl/Cmd+U)', 'Strikethrough (Ctrl/Cmd+Shift+X)', title])
   })
 
-  it('when on: loads from JSON and HTML (<sup>, Google Docs/Word style), output is a plain <sup>', () => {
+  it('when on: loads from JSON and HTML (<sup>, word processor style), output is a plain <sup>', () => {
     const editor = createEditor(document.createElement('div'), { features: { superscript: true }, content: sup })
     expect(editor.getContent()).toEqual(sup)
     expect(editor.getHTML()).toBe('<p><sup>2</sup></p>')

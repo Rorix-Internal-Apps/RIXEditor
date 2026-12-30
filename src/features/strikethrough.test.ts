@@ -40,7 +40,7 @@ describe('strikethrough (opt-in)', () => {
     expect(labels(both).slice(3, 5)).toEqual(['Underline (Ctrl/Cmd+U)', title])
   })
 
-  it('when on: loads from JSON and HTML (<s>, <strike>, <del>, Google Docs/Word style), output is a plain <s>', () => {
+  it('when on: loads from JSON and HTML (<s>, <strike>, <del>, word processor style), output is a plain <s>', () => {
     const editor = createEditor(document.createElement('div'), { features: { strikethrough: true }, content: s })
     expect(editor.getContent()).toEqual(s)
     expect(editor.getHTML()).toBe('<p><s>a</s></p>')

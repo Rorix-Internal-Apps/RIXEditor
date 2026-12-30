@@ -17,7 +17,7 @@ function indentCommands(): { indent: Command; outdent: Command } {
 }
 
 /**
- * Indent / outdent for paragraphs and headings (40px per level, up to 8), Ctrl/Cmd+] and Ctrl/Cmd+[ (as in Google Docs).
+ * Indent / outdent for paragraphs and headings (40px per level, up to 8), Ctrl/Cmd+] and Ctrl/Cmd+[.
  * Saved as `attrs: { indent: 2 }`, written as `style="margin-left: 80px"`. Opt-in.
  * In a list, the buttons and keys nest / un-nest the item instead. Tab is NOT used outside lists, so keyboard
  * users can always Tab out of the editor.

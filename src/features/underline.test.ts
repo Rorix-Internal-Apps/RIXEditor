@@ -31,7 +31,7 @@ describe('underline (opt-in)', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('when on: loads from JSON and HTML (<u> and Google Docs/Word style), output is a plain <u>', () => {
+  it('when on: loads from JSON and HTML (<u> and word processor style), output is a plain <u>', () => {
     const editor = createEditor(document.createElement('div'), { features: { underline: true }, content: u })
     expect(editor.getContent()).toEqual(u)
     expect(editor.getHTML()).toBe('<p><u>a</u></p>')

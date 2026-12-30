@@ -106,7 +106,7 @@ test.describe('keyboard (desktop)', () => {
     await page.keyboard.press('Escape') // closes it (not just clears the search box) and goes back to the text
     await expect(page.locator('.editor-shortcuts')).toHaveCount(0)
     expect(await html(page)).toBe('<p>x</p>') // the "/" wasn't typed
-    await page.keyboard.press('ControlOrMeta+Shift+8') // as in Google Docs
+    await page.keyboard.press('ControlOrMeta+Shift+8')
     expect(await html(page)).toMatch(/^<ul[^>]*><li><p>x<\/p><\/li><\/ul>$/)
     await page.keyboard.press('ControlOrMeta+Shift+7')
     expect(await html(page)).toMatch(/^<ol[^>]*><li><p>x<\/p><\/li><\/ol>$/)

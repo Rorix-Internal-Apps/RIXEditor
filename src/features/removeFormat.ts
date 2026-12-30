@@ -27,7 +27,7 @@ const removeFormatting: Command = (state, dispatch) => {
   return true
 }
 
-/** "Remove formatting" button, Ctrl/Cmd+\ (as in Google Docs). Opt-in. */
+/** "Remove formatting" button, Ctrl/Cmd+\. Opt-in. */
 export const removeFormat: Feature = {
   name: 'removeFormat',
   defaultOn: false,

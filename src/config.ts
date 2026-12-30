@@ -117,7 +117,7 @@ export interface Features {
   /** Turn typed or pasted web / email addresses into links. Needs `link`. Opt-in. */
   autoLink?: boolean
   /**
-   * Link preview cards: pasted and new links get a card (title, description, picture, site, icon), like Slack.
+   * Link preview cards: pasted and new links get a card (title, description, picture, site, icon).
    * `fetch(url)` asks your server for the page's details (browsers can't read other sites). `place`: 'bottom' (default:
    * together at the end, side by side, like a chat) or 'inline' (under their line). `timeout`: ms to wait (8000). Opt-in.
    */
@@ -165,8 +165,8 @@ export interface Features {
   formatPainter?: boolean
   /** Source button: edit the HTML in a text box; it's cleaned through the schema when you switch back. Opt-in. */
   sourceView?: boolean
-  /** Paste from Word and Google Docs keeps headings, lists, bold / italic, links and tables. Opt-in. */
-  pasteFromOffice?: boolean
+  /** Paste from word processors and online documents keeps headings, lists, bold / italic, links and tables. Opt-in. */
+  pasteFromDocuments?: boolean
   /**
    * Read rules: turn another editor's markup into ours as HTML is loaded, shown or pasted, so old posts keep their
    * formatting: `[{ match: 'span.big', style: { 'font-size': '22px' } }]`. Opt-in.

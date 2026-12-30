@@ -28,7 +28,7 @@ function tile(marker: (y: number, i: number) => string): string {
 }
 const numberTile = (markers: string[]) =>
   tile((y, i) => `<text x="14" y="${y}" text-anchor="end" font-size="9.5" font-family="sans-serif" font-weight="600" fill="currentColor">${markers[i]}</text>`)
-/** The old HTML `type` attribute (`<ol type="a">`, also what Word pastes). */
+/** The old HTML `type` attribute (`<ol type="a">`, also what word processors paste). */
 const HTML_TYPE: Record<string, string> = { '1': 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman', disc: 'disc', circle: 'circle', square: 'square' }
 
 interface ListStyleSettings {

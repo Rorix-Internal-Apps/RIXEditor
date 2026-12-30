@@ -50,7 +50,7 @@ import { templates } from './templates.js'
 import { findReplace } from './findReplace.js'
 import { formatPainter } from './formatPainter.js'
 import { sourceView } from './sourceView.js'
-import { pasteFromOffice } from './pasteFromOffice.js'
+import { pasteFromDocuments } from './pasteFromDocuments.js'
 import { basicFeatures } from './basics.js'
 import { inOrder } from './order.js'
 
@@ -104,7 +104,7 @@ export const allFeatures: Feature<any>[] = inOrder([
   findReplace,
   formatPainter,
   sourceView,
-  pasteFromOffice,
+  pasteFromDocuments,
   menuBar,
   spellCheck,
   styles,

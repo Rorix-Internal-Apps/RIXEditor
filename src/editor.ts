@@ -118,7 +118,7 @@ export interface Editor {
   /**
    * Pasted or dropped files that no feature takes (image / file uploads take theirs first) go to `listener` instead of
    * the editor, e.g. to the app's own attachment tray: `how` is 'paste' or 'drop'. Without a listener a dropped file
-   * shows "this file type isn't allowed". A paste with text (Word adds a picture of the copied text) pastes the text.
+   * shows "this file type isn't allowed". A paste with text (word processors add a picture of the copied text) pastes the text.
    * Not in read-only. Returns a function that removes the listener.
    */
   onFiles(listener: (files: File[], how: 'paste' | 'drop') => void): () => void
@@ -235,7 +235,7 @@ function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: N
   }
   return [
     trailingLine(), // first: before table keys
-    plainTextPaste(plainText), // before the features' paste handling (Word cleanup, uploads)
+    plainTextPaste(plainText), // before the features' paste handling (document cleanup, uploads)
     fileDrop(files), // pasted / dropped files: to the feature that takes them, else the app (onFiles); the browser never opens them
     ...active.flatMap(({ feature, settings }) => feature.plugins?.(schema, settings, controls) ?? []),
     keymap(keys),
