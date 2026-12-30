@@ -2,34 +2,12 @@ import type { Mark, MarkType } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { Bubble } from '../core/bubble.js'
+import { ANCHOR_ID, cleanHref } from '../core/helpers.js'
 import * as icons from '../icons.js'
 import type { Feature } from './feature.js'
 
-/** A bookmark name / `#anchor` target: a letter, then letters, digits, _ or - (max 64). */
-export const ANCHOR_ID = /^[A-Za-z][\w-]{0,63}$/
-
-const SCHEMES = ['http', 'https', 'mailto', 'tel']
-
-/**
- * Checks a link address and returns it cleaned, or null when it isn't allowed.
- * Allowed: http:, https:, mailto:, tel:, and `#bookmark` in the same document. `example.com` → `https://example.com`,
- * `name@example.com` → `mailto:name@example.com`. Everything else (javascript:, data:, relative paths…) is refused.
- */
-export function cleanHref(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
-  const url = raw.trim()
-  if (!url || url.length > 2048 || /[\s<>"\\\u0000-\u001f\u007f]/.test(url)) return null
-  if (url.startsWith('#')) return ANCHOR_ID.test(url.slice(1)) ? url : null
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1].toLowerCase()
-  if (scheme) {
-    if (!SCHEMES.includes(scheme)) return null
-    if ((scheme === 'http' || scheme === 'https') && !/^https?:\/\/[^/?#]/i.test(url)) return null // needs a host
-    return url
-  }
-  if (/^[^@/]+@[\w-]+(\.[\w-]+)+$/.test(url)) return `mailto:${url}`
-  if (/^(www\.)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)/.test(url)) return `https://${url}`
-  return null
-}
+// The link address check (and bookmark names) live in core/helpers.ts: images use them too, without the link feature.
+export { ANCHOR_ID, cleanHref }
 
 export type NewTabMode = 'ask' | 'always' | 'never'
 export interface LinkSettings {

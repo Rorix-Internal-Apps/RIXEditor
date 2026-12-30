@@ -28,6 +28,7 @@ export const fontSize: Feature<number[]> = {
     }
     return [...new Set(sizes as number[])].sort((a, b) => a - b)
   },
+  readAll: Array.from({ length: 400 }, (_, i) => i + 1), // every size the settings allow
   marks: (sizes) => ({
     fontSize: {
       attrs: {

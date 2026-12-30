@@ -54,6 +54,7 @@
       "import": "./dist/features.js"
     },
     "./style.css": "./dist/style.css",
+    "./content.css": "./dist/content.css",
     "./browser/*": "./dist/browser/*"
   },
   "files": [

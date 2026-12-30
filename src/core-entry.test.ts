@@ -152,3 +152,4 @@ describe('feature lists', () => {
     expect(allFeatures.map((f) => f.name)).toEqual(FEATURE_ORDER)
   })
 })
+

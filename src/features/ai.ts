@@ -278,7 +278,7 @@ function aiPlugin(schema: Schema, s: Settings): Plugin {
   /** The answer as DOM for the schema parser (Markdown and text built with textContent; HTML in an inert document). */
   const answerDOM = (answer: string): HTMLElement => {
     if (s.format === 'markdown') return markdownToDOM(answer, document)
-    if (s.format === 'html') return readStyles(new DOMParser().parseFromString(answer, 'text/html').body) // styles under a strict CSP too
+    if (s.format === 'html') return readStyles(new DOMParser().parseFromString(answer, 'text/html').body, schema) // styles under a strict CSP too
     const box = document.createElement('div')
     for (const para of answer.split(/\n{2,}/)) {
       const p = box.appendChild(document.createElement('p'))

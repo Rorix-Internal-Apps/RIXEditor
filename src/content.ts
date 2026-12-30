@@ -12,7 +12,26 @@ export interface Content {
 }
 
 export function docToContent(doc: Node): Content {
-  return { version: CONTENT_VERSION, doc: doc.toJSON() }
+  return { version: CONTENT_VERSION, doc: quiet(doc.toJSON(), doc.type.schema) }
+}
+
+type Part = { type: string; attrs?: Record<string, unknown>; content?: Part[]; marks?: Part[] }
+
+/**
+ * Leaves out attributes whose spec has `quiet: true` while they have their default (one a feature adds to every node and
+ * mark, e.g. keepUnknown's `keep`), so content without them saves exactly as before. Loading fills the default back in.
+ */
+function quiet(json: Part, schema: Schema): Part {
+  const strip = (part: Part, specs: Record<string, { default?: unknown; quiet?: boolean }> | undefined) => {
+    if (!part.attrs || !specs) return
+    part.attrs = { ...part.attrs } // toJSON shares the node's own attrs object: never change that
+    for (const name in part.attrs) if (specs[name]?.quiet && part.attrs[name] === specs[name].default) delete part.attrs[name]
+    if (!Object.keys(part.attrs).length) delete part.attrs
+  }
+  strip(json, schema.nodes[json.type]?.spec.attrs as never)
+  json.marks?.forEach((mark) => strip(mark, schema.marks[mark.type]?.spec.attrs as never))
+  json.content?.forEach((child) => quiet(child, schema))
+  return json
 }
 
 /**
@@ -37,8 +56,11 @@ function jsonToDoc(content: Content, schema: Schema): Node {
  *   Everything else (script, style, links, images, attributes like onclick) is dropped; its text is kept.
  */
 function htmlToDoc(html: string, schema: Schema, page?: Document): Node {
-  return SchemaParser.fromSchema(schema).parse(readStyles(parseHTML(html, page)))
+  return SchemaParser.fromSchema(schema).parse(htmlBody(html, schema, page))
 }
+
+/** HTML → the inert `<body>` the schema reads: features' `readHTML` done, styles read (`readStyles`). */
+export const htmlBody = (html: string, schema: Schema, page?: Document): HTMLElement => readStyles(parseHTML(html, page), schema)
 
 /**
  * HTML → the `<body>` of an inert document: the browser's DOMParser, or with `page` (a server DOM) its window's
@@ -57,8 +79,11 @@ function parseHTML(html: string, page?: Document): HTMLElement {
  * colours, sizes and alignment would be lost. Setting it from the attribute (CSSOM) is allowed. The elements are inert
  * (a parsed or detached document); the schema still keeps only the styles it knows, with their values checked.
  */
-export function readStyles<T extends ParentNode>(root: T): T {
+export function readStyles<T extends ParentNode>(root: T, schema?: Schema): T {
+  for (const read of (schema?.cached.readHTML ?? []) as ((root: ParentNode) => void)[]) read(root) // features' readHTML
   for (const el of root.querySelectorAll<HTMLElement>('[style]')) el.style.cssText = el.getAttribute('style')!
+  // Line breaks at the very end (copied text often ends with some) would add an empty line after it
+  for (let last = root.lastChild; last && (last.nodeName === 'BR' || (last.nodeType === 3 && !last.textContent!.trim())); last = root.lastChild) last.remove()
   return root
 }
 
@@ -66,7 +91,7 @@ export function readStyles<T extends ParentNode>(root: T): T {
 export function clipboardParser(schema: Schema): SchemaParser {
   const parser = SchemaParser.fromSchema(schema)
   return Object.assign(Object.create(parser) as SchemaParser, {
-    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(readStyles(dom), options),
+    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(readStyles(dom, schema), options),
   })
 }
 
@@ -150,7 +175,7 @@ export function repairDoc(content: Content, schema: Schema, known: Schema): { do
   }
   const holder = page.createElement('div')
   holder.append(...(Array.isArray(content.doc?.content) ? content.doc.content.flatMap(draw) : []))
-  const doc = SchemaParser.fromSchema(schema).parse(readStyles(holder))
+  const doc = SchemaParser.fromSchema(schema).parse(readStyles(holder, schema))
   doc.check()
   const tally = (json: unknown, counts: Record<string, number>) => {
     if (!json || typeof json !== 'object') return counts

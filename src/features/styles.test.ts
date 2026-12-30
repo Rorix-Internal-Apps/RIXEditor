@@ -18,7 +18,9 @@ describe('styles (opt-in)', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { content: '<p class="note">a</p>' })
     expect(labels(el)).not.toContain('Styles')
-    expect(editor.getHTML()).toBe('<p>a</p>')
+    expect(editor.getHTML()).toBe('<p class="note">a</p>') // kept as it was by keepUnknown, not as a style
+    editor.destroy()
+    expect(createEditor(document.createElement('div'), { content: '<p class="note">a</p>', features: { keepUnknown: false } }).getHTML()).toBe('<p>a</p>')
   })
 
   it('the dropdown sets one style on the paragraph or heading; Normal removes it', () => {
@@ -43,7 +45,8 @@ describe('styles (opt-in)', () => {
     pick(el, 'Heading', 'Heading 2')
     expect(editor.getHTML()).toBe('<h2 class="note">a</h2>')
     editor.setContent('<p class="other warning">b</p><p class="other">c</p>')
-    expect(editor.getHTML()).toBe('<p class="warning">b</p><p>c</p>')
+    expect(editor.getContent().doc.content!.map((n) => n.attrs!.className)).toEqual(['warning', null]) // only listed classes are styles
+    expect(editor.getHTML()).toBe('<p class="warning other">b</p><p class="other">c</p>') // the others are kept as they were (keepUnknown)
     editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', attrs: { className: 'note' }, content: [{ type: 'text', text: 'd' }] }] }))
     expect(editor.getHTML()).toBe('<p class="note">d</p>')
     expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', attrs: { className: 'evil' } }] }))).toThrow(/Invalid style/)

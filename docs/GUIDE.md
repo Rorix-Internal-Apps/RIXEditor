@@ -144,7 +144,7 @@ createEditor(el, {
 - `standard` (articles, documents): `essentials` + textColor, highlight, alignment, checklist, codeBlock, table,
   specialCharacters, findReplace, wordCount.
 - `all`: every feature. "Everything except a few": `use: [all]` and `features: { emoji: false, columns: false }`.
-  About the size of the full import (~59 kB).
+  About the size of the full import (~84 kB).
 
 ```js
 import { all } from '@rorix/rixeditor/features'
@@ -162,10 +162,10 @@ createEditor(el, {
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 15.9 kB, with a table about 20 kB,
-  with `essentials` about 22 kB, with `standard` about 33 kB, with `all` about 77 kB, the full import about 76 kB. `npm run build` checks that `/core` stays under 16 kB.
-  What an app really downloads (minified, gzip, ProseMirror included): about 86 kB for the basics, 114 kB with
-  `standard`, 158 kB with everything (`npm run sizes:demo` measures these for the demo site).
+- Size (our code, gzip; ProseMirror comes on top): `/core` with the basics about 21 kB, with a table about 26 kB,
+  with `essentials` about 27 kB, with `standard` about 39 kB, with `all` about 84 kB, the full import about 84 kB. `npm run build` checks that `/core` stays under 22 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 91 kB for the basics, 121 kB with
+  `standard`, 165 kB with everything (`npm run sizes:demo` measures these for the demo site).
 
 ## Without a build tool
 
@@ -191,8 +191,8 @@ const editor = createEditor(document.getElementById('editor'), { use: [mentions,
 - Three entries, as with npm: `index.js` (every feature), `core.js` (the basics + `use`) and `features.js` (the
   opt-in features and presets). They share their chunks in `chunks/`, so ProseMirror is downloaded once; keep the
   folder together.
-- `core.js` with the basics is about 83 kB (gzip, ProseMirror included); `features.js` brings every opt-in feature
-  (about 62 kB more), whichever you `use`. With a bundler, `@rorix/rixeditor/core` stays the smaller choice.
+- `core.js` with the basics is about 90 kB (gzip, ProseMirror included); `features.js` brings every opt-in feature
+  (about 64 kB more), whichever you `use`. With a bundler, `@rorix/rixeditor/core` stays the smaller choice.
 - It runs under a strict Content Security Policy too: see the next section.
 
 ## Strict security (Content Security Policy)
@@ -291,7 +291,7 @@ For exact control, every colour, the fonts and the text area's padding are CSS v
 The defaults meet WCAG AA contrast in both themes (a test checks it). Colours people pick for their text (text colour, highlight) are content: they stay as chosen in both themes. Highlighted text without a text colour is dark (`--re-highlight-text`) in both themes, so it stays readable on the light highlight colours.
 
 ## Configuration
-The basics are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
+The basics are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo, and `keepUnknown`: HTML that no feature reads (a `class`, a `<span class="marker">`, an `<aside>` box, `<video>`) is kept on load and paste, cleaned and still editable; `keepUnknown: false` drops it. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
 
 ```js
 createEditor(el, {

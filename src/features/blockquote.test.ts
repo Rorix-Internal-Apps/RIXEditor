@@ -65,7 +65,7 @@ describe('blockquote (opt-in)', () => {
     const editor = createEditor(document.createElement('div'), { features: { blockquote: true }, content: quoted })
     expect(editor.getContent()).toEqual(quoted)
     editor.setContent('<blockquote class="x" style="color: red" onclick="alert(1)"><h1>T</h1><ol><li><p>i</p></li></ol></blockquote>')
-    expect(editor.getHTML()).toBe('<blockquote><h1>T</h1><ol><li><p>i</p></li></ol></blockquote>')
+    expect(editor.getHTML()).toBe('<blockquote class="x"><h1>T</h1><ol><li><p>i</p></li></ol></blockquote>') // class kept (keepUnknown); colour and handler dropped
     expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'blockquote' }] }))).toThrow()
     expect(contentToHTML(quoted)).toBe('<blockquote><p>a</p></blockquote>')
   })

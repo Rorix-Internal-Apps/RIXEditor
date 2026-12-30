@@ -162,6 +162,22 @@ export interface Feature<S = true> {
    * `contentToDOM`): each gets the parsed document and the app's value, and returns the document to load (checked after).
    */
   loadOptions?: (schema: Schema, settings: S) => Record<string, (doc: ProseMirrorNode, value: unknown) => ProseMirrorNode>
+  /**
+   * Settings that accept every safe value any editor of this feature could have saved (any colour, size, font…), for
+   * reading content that is only shown or rescued (`contentToHTML`, `contentToDOM`, `repairContent`), never for an
+   * editor. Without it: the settings of `true`.
+   */
+  readAll?: S
+  /**
+   * Changes HTML from outside before the schema reads it, on every load, show and paste (e.g. another editor's
+   * colours or classes → ours). `root` is in an inert document (never the page); the schema still checks the result.
+   */
+  readHTML?: (settings: S) => (root: ParentNode) => void
+  /**
+   * Changes every node and mark spec once all features have added theirs (e.g. keepUnknown adds an attribute to each).
+   * `schema()` is the finished schema: call it only inside parse / render callbacks, which run after it is built.
+   */
+  everySpec?: (settings: S, schema: () => Schema) => { node?: (name: string, spec: NodeSpec) => NodeSpec; mark?: (name: string, spec: MarkSpec) => MarkSpec }
 }
 
 /** A text format besides JSON and HTML (see `Feature.formats`). */

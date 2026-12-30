@@ -355,6 +355,43 @@ export function textStats(node: Node): Stats {
 
 const DATA_IMAGE = /^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/]+=*$/i
 
+/** A bookmark name / `#anchor` target: a letter, then letters, digits, _ or - (max 64). */
+export const ANCHOR_ID = /^[A-Za-z][\w-]{0,63}$/
+
+const SCHEMES = ['http', 'https', 'mailto', 'tel']
+
+/**
+ * Checks a link address and returns it cleaned, or null when it isn't allowed.
+ * Allowed: http:, https:, mailto:, tel:, and `#bookmark` in the same document. `example.com` → `https://example.com`,
+ * `name@example.com` → `mailto:name@example.com`. Everything else (javascript:, data:, relative paths…) is refused.
+ */
+export function cleanHref(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const url = raw.trim()
+  if (!url || url.length > 2048 || /[\s<>"\\\u0000-\u001f\u007f]/.test(url)) return null
+  if (url.startsWith('#')) return ANCHOR_ID.test(url.slice(1)) ? url : null
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1].toLowerCase()
+  if (scheme) {
+    if (!SCHEMES.includes(scheme)) return null
+    if ((scheme === 'http' || scheme === 'https') && !/^https?:\/\/[^/?#]/i.test(url)) return null // needs a host
+    return url
+  }
+  if (/^[^@/]+@[\w-]+(\.[\w-]+)+$/.test(url)) return `mailto:${url}`
+  if (/^(www\.)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)/.test(url)) return `https://${url}`
+  return null
+}
+
+/** '#ABC', '#aabbcc' or 'rgb(170, 187, 204)' → '#aabbcc'. Anything else (names, transparent, url(...)) → null. */
+export function toHex(value: string): string | null {
+  const v = value.trim().toLowerCase()
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(v)
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
+  if (/^#[0-9a-f]{6}$/.test(v)) return v
+  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*1(?:\.0*)?\s*)?\)$/.exec(v)
+  if (rgb && rgb.slice(1).every((n) => Number(n) <= 255)) return '#' + rgb.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('')
+  return null
+}
+
 /**
  * The one check for image addresses: `https:` / `http:` with a host, a same-site path (`/uploads/a.png`, what upload
  * adapters often give back), or an embedded PNG / JPEG / GIF / WebP (`data:image/...;base64`). Anything else: null.

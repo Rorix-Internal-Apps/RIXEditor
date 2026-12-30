@@ -30,6 +30,7 @@ export const heading: Feature<HeadingLevel[]> = {
     }
     return [...new Set(levels as HeadingLevel[])].sort()
   },
+  readAll: ALL_LEVELS as HeadingLevel[],
   nodes: (levels): Record<string, NodeSpec> =>
     levels.length
       ? {

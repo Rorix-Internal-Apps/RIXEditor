@@ -62,6 +62,7 @@ export const video = /*#__PURE__*/ icon('<rect x="2.5" y="3.5" width="15" height
 export const imageLeft = /*#__PURE__*/ icon('<rect x="2.5" y="4.5" width="7" height="6" rx="1"/><path d="M12 5h5.5M12 8h5.5M12 11h5.5M2.5 14.5h15"/>')
 export const imageCenter = /*#__PURE__*/ icon('<rect x="6" y="3.5" width="8" height="7" rx="1"/><path d="M2.5 13.5h15M2.5 16.5h15"/>')
 export const imageRight = /*#__PURE__*/ icon('<rect x="10.5" y="4.5" width="7" height="6" rx="1"/><path d="M2.5 5H8M2.5 8H8M2.5 11H8M2.5 14.5h15"/>')
+export const cellColor = /*#__PURE__*/ icon('<rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 8.5h15M8 3.5v13"/><rect x="8" y="8.5" width="9.5" height="8" fill="currentColor" stroke="none" opacity=".35"/>')
 export const caption = /*#__PURE__*/ icon('<rect x="3.5" y="3" width="13" height="9" rx="1"/><path d="M5.5 15.5h9"/>')
 export const altText = /*#__PURE__*/ icon('<rect x="2" y="5" width="16" height="10" rx="2"/><text x="10" y="12.6" font-size="6.5" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="currentColor" stroke="none">ALT</text>')
 export const imageSize = /*#__PURE__*/ icon('<path d="M11.5 3.5h5v5M16.5 3.5 11 9M8.5 16.5h-5v-5M3.5 16.5 9 11"/>')

@@ -25,9 +25,10 @@ const reading = (features?: Features) => {
   return { schema: createSchema(on), active: on }
 }
 export { mentionsOf } from './features/mentions.js'
+export type { ReadRule, ReadStep } from './features/readRules.js'
 
 /**
- * Saved JSON → clean HTML, without creating an editor (e.g. for a read-only page or a list of notes).
+ * Saved JSON â†’ clean HTML, without creating an editor (e.g. for a read-only page or a list of notes).
  * Gives the same HTML as `editor.getHTML()`. Throws on invalid JSON, like `setContent`. An HTML string is cleaned
  * like `setContent(html)`; `{ format: 'markdown' }` reads Markdown the same way (`mentions` too, as `setContent`).
  * `features` leaves out what the editor has off (`{ heading: false }`: `# Title` stays text). Browser only (needs `document`).
@@ -38,7 +39,7 @@ export function contentToHTML(content: Content | string, { features, document: p
 }
 
 /**
- * Saved JSON → its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
+ * Saved JSON â†’ its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
  * page with a strict CSP: `messageBox.replaceChildren(contentToDOM(saved))`. Put `editor-content` on that box for the
  * editor's look. Same elements as `contentToHTML`. Throws on invalid JSON; an HTML string is cleaned like
  * `setContent(html)`; `{ format: 'markdown' }` reads a Markdown message, cleaned the same way (`mentions` too).
@@ -50,20 +51,21 @@ export function contentToDOM(content: Content | string, { features, document: pa
 }
 
 /**
- * HTML → saved JSON without an editor, cleaned like `setContent(html)` (e.g. to move old HTML posts to JSON). Pass
+ * HTML â†’ saved JSON without an editor, cleaned like `setContent(html)` (e.g. to move old HTML posts to JSON). Pass
  * your editor's `features`: only what they support is kept, so the JSON loads in that editor. Browser only.
  */
 export const htmlToContent = (html: string, { features }: { features?: EditorOptions['features'] } = {}): Content =>
   htmlToContentWith(html, features, allFeatures)
 
 /**
- * Saved JSON that doesn't load any more (e.g. a feature you turned off, a bad link) → what can be kept, as content
+ * Saved JSON that doesn't load any more (e.g. a feature you turned off, a bad link) â†’ what can be kept, as content
  * that loads in an editor with these `features`, plus the names of what was dropped. Loading still fails by default
  * (`setContent` throws): call this when it does, e.g. `const { content, dropped } = repairContent(saved, { features })`.
  * Unknown parts are removed, their text kept; the rest is cleaned like `setContent(html)`. Browser only.
  */
 export const repairContent = (content: Content, { features }: { features?: EditorOptions['features'] } = {}): Repaired =>
   repairContentWith(content, features, allFeatures)
+
 
 /** Creates an editor in `element` (its box sets the editor's size). */
 export function createEditor(element: HTMLElement, options: EditorOptions = {}): Editor {

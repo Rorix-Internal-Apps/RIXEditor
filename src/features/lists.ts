@@ -1,7 +1,24 @@
 import { bulletList, orderedList, listItem, liftListItem, splitListItem, sinkListItem } from 'prosemirror-schema-list'
+import { DOMSerializer, type Schema } from 'prosemirror-model'
+import { Plugin } from 'prosemirror-state'
 import { findList, toggleList } from '../core/helpers.js'
 import * as icons from '../icons.js'
 import type { Feature } from './feature.js'
+
+/**
+ * Copied lists as most apps write them, `<li>text<ul>…` (no paragraph first in an item), so chat boxes and mail keep
+ * the nesting. Pasting back reads the same (an item's text becomes its paragraph again).
+ */
+function copySerializer(schema: Schema): DOMSerializer {
+  const base = DOMSerializer.fromSchema(schema)
+  const copy = new DOMSerializer(base.nodes, base.marks)
+  copy.serializeFragment = (fragment, options, target) => {
+    const out = base.serializeFragment(fragment, options, target)
+    if (!target) for (const p of out.querySelectorAll('li > p:first-child')) if (!p.attributes.length) p.replaceWith(...p.childNodes)
+    return out
+  }
+  return copy
+}
 
 /** Bullet and numbered lists, with nesting (Tab / Shift+Tab). On by default. */
 export const lists: Feature = {
@@ -35,6 +52,7 @@ export const lists: Feature = {
     },
     list_item: { ...listItem, content: 'paragraph block*' },
   }),
+  plugins: (schema) => [new Plugin({ props: { clipboardSerializer: copySerializer(schema) } })],
   // Outside a list these do nothing, so Enter types normally and Tab moves focus as usual.
   keys: (schema) => ({
     Enter: splitListItem(schema.nodes.list_item), // new item (on an empty item: leave the list)

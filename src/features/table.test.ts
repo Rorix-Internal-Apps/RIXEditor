@@ -59,7 +59,7 @@ describe('table (opt-in)', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { features: { table: true } })
     editor.setContent('<table onclick="x()" class="big"><tr><th>H</th><th colspan="0">I</th></tr><tr><td rowspan="99999">a</td><td colspan="abc" style="color:red">b</td></tr></table>')
-    expect(editor.getHTML()).toBe('<table><tbody><tr><th><p>H</p></th><th><p>I</p></th></tr><tr><td><p>a</p></td><td><p>b</p></td></tr></tbody></table>')
+    expect(editor.getHTML()).toBe('<table class="big"><tbody><tr><th><p>H</p></th><th><p>I</p></th></tr><tr><td><p>a</p></td><td><p>b</p></td></tr></tbody></table>') // class kept (keepUnknown)
     editor.setContent('<table><tr><td colspan="2" data-colwidth="100,150">a</td></tr><tr><td>b</td><td>c</td></tr></table>')
     const html = editor.getHTML()
     expect(html).toMatch(/^<table style="width: 250px;?"><colgroup><col style="width: 100px;?"><col style="width: 150px;?"><\/colgroup><tbody>/)
@@ -100,6 +100,38 @@ describe('table (opt-in)', () => {
   })
 })
 
+describe('table: cell colours and captions from any HTML', () => {
+  const load = (html: string, table: unknown = true) => createEditor(document.createElement('div'), { features: { table } as never, content: html })
+  const colors = (editor: ReturnType<typeof createEditor>) =>
+    editor.getContent().doc.content![0].content!.flatMap((row) => row.content!.map((c) => c.attrs!.background))
+
+  it('reads background-color, background, bgcolor; a cell without one takes its row\'s, then its table\'s', () => {
+    const editor = load('<table bgcolor="#eeeeee"><tr style="background-color: #fde2e1"><td style="background-color: rgb(255, 243, 191)">a</td><td>b</td></tr><tr><td style="background: #dbeafe">c</td><td bgcolor="#EEEEEE">d</td><td>e</td></tr></table>')
+    expect(colors(editor)).toEqual(['#fff3bf', '#fde2e1', '#dbeafe', '#eeeeee', '#eeeeee'])
+  })
+
+  it('a colour not in the palette is dropped, unless custom colours are on; a saved one always shows', () => {
+    const html = '<table><tr><td style="background-color: #123456">a</td><td style="background-color: url(x)">b</td></tr></table>'
+    expect(colors(load(html))).toEqual([null, null])
+    expect(colors(load(html, { custom: true }))).toEqual(['#123456', null])
+    expect(contentToHTML(v({ type: 'doc', content: [{ type: 'table', content: [{ type: 'table_row', content: [cell('a', 'table_cell', { background: '#123456' })] }] }] }))).toMatch(/background-color/)
+    expect(() => load('').setContent(tableDoc(cell('a', 'table_cell', { background: '#123456' })))).toThrow(/colour/)
+  })
+
+  it('captions: <caption> or a <figure> with a <figcaption> around the table; one line of text', () => {
+    const caption = (html: string) => load(html).getContent().doc.content![0].attrs!.caption
+    expect(caption('<table><caption>Our <b>prices</b></caption><tr><td>a</td></tr></table>')).toBe('Our prices')
+    expect(caption('<figure><table><tr><td>a</td></tr></table><figcaption>Prices</figcaption></figure>')).toBe('Prices')
+    expect(load('<figure><table><tr><td>a</td></tr></table><figcaption>Prices</figcaption></figure>').getText()).not.toMatch(/Prices/)
+    expect(() => load('').setContent(v({ type: 'doc', content: [{ type: 'table', attrs: { caption: 'a\nb' }, content: [{ type: 'table_row', content: [cell('a')] }] }] }))).toThrow(/caption/)
+  })
+
+  it('bad config throws', () => {
+    expect(() => load('', { colors: [{ label: 'X', color: 'red' }] })).toThrow()
+    expect(() => load('', { custom: 'yes' })).toThrow()
+  })
+})
+
 describe('table tools (under the table)', () => {
   const setup = (content: Content | string) => {
     const el = document.body.appendChild(document.createElement('div'))
@@ -107,7 +139,7 @@ describe('table tools (under the table)', () => {
     const bar = () => el.querySelector<HTMLElement>('.editor-bubble')!
     const option = (menu: string, label: string) => {
       const dropdown = [...bar().querySelectorAll('.editor-dropdown')].find((d) => d.firstElementChild!.getAttribute('aria-label') === menu)!
-      return [...dropdown.querySelectorAll<HTMLButtonElement>('.editor-option')].find((o) => o.textContent === label)!
+      return [...dropdown.querySelectorAll<HTMLButtonElement>('.editor-option')].find((o) => (o.getAttribute('aria-label') ?? o.textContent) === label)!
     }
     el.querySelector<HTMLElement>('.ProseMirror')!.focus()
     return { el, editor, bar, option, done: () => (editor.destroy(), el.remove()) }
@@ -118,7 +150,7 @@ describe('table tools (under the table)', () => {
     expect(bar().hidden).toBe(false)
     expect(bar().getAttribute('role')).toBe('toolbar')
     expect(bar().getAttribute('aria-label')).toBe('Table')
-    expect([...bar().querySelectorAll('.editor-button, .editor-dropdown-toggle')].map((b) => b.getAttribute('aria-label'))).toEqual(['Column', 'Row', 'Merge cells', 'Merge and split', 'Delete table'])
+    expect([...bar().querySelectorAll('.editor-button, .editor-dropdown-toggle')].map((b) => b.getAttribute('aria-label'))).toEqual(['Column', 'Row', 'Merge cells', 'Merge and split', 'Cell color', 'Table caption', 'Delete table'])
     done()
   })
 
@@ -186,6 +218,35 @@ describe('table tools (under the table)', () => {
     bar().querySelector<HTMLButtonElement>('[aria-label="Delete table"]')!.click()
     expect(editor.getHTML()).toBe('<p></p>')
     expect(bar().hidden).toBe(true)
+    done()
+  })
+
+  it('Cell color: palette tints, No color; checked shows the current one; one cell at a time', () => {
+    const { editor, bar, option, done } = setup(tableDoc(cell('a'), cell('b')))
+    expect(option('Cell color', 'No color').getAttribute('aria-checked')).toBe('true')
+    option('Cell color', 'Yellow').click()
+    expect(editor.getContent().doc.content![0].content![0].content!.map((c) => c.attrs!.background)).toEqual(['#fff3bf', null])
+    expect(editor.getHTML()).toMatch(/<td style="background-color: (#fff3bf|rgb\(255, 243, 191\));?"><p>a<\/p><\/td><td><p>b<\/p><\/td>/)
+    expect(option('Cell color', 'Yellow').getAttribute('aria-checked')).toBe('true')
+    option('Cell color', 'No color').click()
+    expect(editor.getHTML()).not.toMatch(/background/)
+    expect(bar().querySelector('.editor-color-input')).toBeNull() // custom colours are opt-in
+    done()
+  })
+
+  it('Table caption: a text field; under the table in the editor, a real <caption> in HTML; empty removes it', () => {
+    const { el, editor, bar, done } = setup(tableDoc(cell('a')))
+    const toggle = [...bar().querySelectorAll('.editor-dropdown-toggle')].find((b) => b.getAttribute('aria-label') === 'Table caption')!
+    const input = toggle.parentElement!.querySelector<HTMLInputElement>('input')!
+    input.value = '  Prices \t 2026 '
+    input.dispatchEvent(new Event('change'))
+    expect(editor.getContent().doc.content![0].attrs!.caption).toBe('Prices 2026')
+    expect(editor.getHTML()).toMatch(/^<table><caption>Prices 2026<\/caption><tbody>/)
+    expect(el.querySelector('.editor-table-caption')!.textContent).toBe('Prices 2026')
+    input.value = ''
+    input.dispatchEvent(new Event('change'))
+    expect(editor.getHTML()).not.toMatch(/caption/)
+    expect(el.querySelector('.editor-table-caption')).toBeNull()
     done()
   })
 

@@ -77,7 +77,7 @@ export const checklist: Feature = {
     checklist: {
       group: 'block list',
       content: 'checklist_item+',
-      // Ours, and Tiptap's task lists. Higher priority than the plain <ul> rule of bullet lists.
+      // Ours, and other editors' task lists (data-type). Higher priority than the plain <ul> rule of bullet lists.
       parseDOM: [{ tag: 'ul[data-checklist]', priority: 60 }, { tag: 'ul[data-type="taskList"]', priority: 60 }],
       toDOM: () => ['ul', { 'data-checklist': '' }, 0],
     },

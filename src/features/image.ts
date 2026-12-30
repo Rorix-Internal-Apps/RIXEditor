@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import type { DecorationSet, EditorView, NodeView } from 'prosemirror-view'
 import { formPlugin, openForm } from '../core/bubble.js'
-import { canInsertBlock, cleanSrc, insertBlockNode } from '../core/helpers.js'
+import { canInsertBlock, cleanHref, cleanSrc, insertBlockNode } from '../core/helpers.js'
 import { addFiles, startUpload, uploadPlugin, type UploadAdapter } from '../core/upload.js'
 import { boxAt, boxAttrs, boxControls, boxStyle, isWidth, MediaBox, readBox, setBox } from '../core/media.js'
 import { contextToolbar } from '../core/toolbar.js'
@@ -26,12 +26,28 @@ export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'
 // The image address check lives in core/helpers.ts (mentions use it for avatars too).
 export { cleanSrc }
 
-/** Image settings read from HTML: `<img>`, and the `<figure>` around it (width, float) when there is one. */
+/**
+ * Image settings read from HTML: `<img>`, the `<figure>` around it (width, float) when there is one, and a link
+ * around the picture or its figure (`<a href><img></a>`, as every editor and web page writes it).
+ */
 function readImage(img: HTMLElement, box: HTMLElement) {
   const src = cleanSrc(img.getAttribute('src'))
   if (!src) return false
-  return { src, alt: img.getAttribute('alt') ?? '', ...readBox(box) }
+  const link = img.closest('a[href]')
+  const href = cleanHref(link?.getAttribute('href'))
+  return { src, alt: img.getAttribute('alt') ?? '', ...readBox(box), href, target: href && link!.getAttribute('target') === '_blank' ? '_blank' : null }
 }
+
+/** The image's link: an address (cleaned like text links; '' removes it), or open in a new tab on / off. */
+const setImageLink =
+  (href: string): Command =>
+  (state, dispatch) => {
+    const at = imageAt(state)
+    const clean = href.trim() ? cleanHref(href) : null
+    if (!at || (href.trim() && !clean)) return false // an address that isn't allowed changes nothing
+    return setImage({ href: clean, target: clean ? at.node.attrs.target : null })(state, dispatch)
+  }
+const setImageNewTab = (on: boolean): Command => (state, dispatch) => !!imageAt(state)?.node.attrs.href && setImage({ target: on ? '_blank' : null })(state, dispatch)
 
 const imageAt = (state: EditorState) => boxAt(state, 'image')
 const setImage = (attrs: Record<string, unknown>) => setBox('image', attrs)
@@ -223,6 +239,8 @@ export const image: Feature<ImageSettings> = {
         src: { validate: (v) => { if (cleanSrc(v) !== v) throw new RangeError('Image address not allowed') } },
         alt: { default: '', validate: 'string' },
         ...boxAttrs('Image'),
+        href: { default: null, validate: (v) => { if (v !== null && cleanHref(v) !== v) throw new RangeError(`Image link not allowed: ${v}`) } },
+        target: { default: null, validate: (v) => { if (v !== null && v !== '_blank') throw new RangeError(`Invalid image link target: ${v}`) } },
       },
       parseDOM: [
         {
@@ -241,7 +259,7 @@ export const image: Feature<ImageSettings> = {
         },
         { tag: 'img[src]', getAttrs: (dom) => readImage(dom as HTMLElement, dom as HTMLElement) },
       ],
-      // <figure style="width; float"><img src alt><figcaption>…</figcaption></figure>
+      // <figure style="width; float"><a href><img src alt></a><figcaption>…</figcaption></figure> (no <a> without a link)
       // Built by hand (an array can't hold the caption hole next to the <img>), in the document being serialized (a server DOM too)
       toDOM(node) {
         const page = serializing.page ?? document
@@ -252,7 +270,16 @@ export const image: Feature<ImageSettings> = {
         img.setAttribute('src', node.attrs.src)
         img.setAttribute('alt', node.attrs.alt)
         if (node.attrs.width) img.style.width = '100%'
-        figure.append(img)
+        if (node.attrs.href) {
+          const link = page.createElement('a')
+          link.setAttribute('href', node.attrs.href)
+          if (node.attrs.target) {
+            link.setAttribute('target', '_blank')
+            link.setAttribute('rel', 'noopener noreferrer')
+          }
+          link.append(img)
+          figure.append(link)
+        } else figure.append(img)
         return { dom: figure, contentDOM: figure }
       },
     },
@@ -310,6 +337,16 @@ const floatingToolbar = (sizes: number[]) =>
         fields: [{ type: 'text', label: 'Alternative text', placeholder: 'Describe the image', value: (state) => imageAt(state)?.node.attrs.alt ?? null, run: (alt) => setImage({ alt: alt.trim() }) }],
       },
       { type: 'button', title: 'Caption', icon: icons.caption, run: toggleCaption, active: (state) => !!imageAt(state)?.node.firstChild },
+      {
+        type: 'dropdown',
+        title: 'Link',
+        icon: icons.link,
+        options: [],
+        fields: [
+          { type: 'text', label: 'Link address', placeholder: 'https://… (empty: no link)', value: (state) => (imageAt(state) ? (imageAt(state)!.node.attrs.href ?? '') : null), run: setImageLink },
+          { type: 'switch', label: 'Open in new tab', value: (state) => (imageAt(state)?.node.attrs.href ? imageAt(state)!.node.attrs.target === '_blank' : null), run: setImageNewTab },
+        ],
+      },
       ...boxControls('image', 'Image', sizes, 'Original'),
     ],
   })

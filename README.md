@@ -2,7 +2,7 @@
 
 **A fast, modern rich text (WYSIWYG) editor for any web app, with or without a framework.** Free for commercial use (MIT).
 
-`@rorix/rixeditor` is built on [ProseMirror](https://prosemirror.net), with a ready-made toolbar, 58 features you switch on when you need them, and clean JSON to save. Written in TypeScript; no framework needed.
+`@rorix/rixeditor` is built on [ProseMirror](https://prosemirror.net), with a ready-made toolbar, 59 features you switch on when you need them, and clean JSON to save. Written in TypeScript; no framework needed.
 
 [![npm](https://img.shields.io/npm/v/@rorix/rixeditor.svg)](https://www.npmjs.com/package/@rorix/rixeditor)
 [![CI](https://github.com/Rorix-Internal-Apps/RIXEditor/actions/workflows/pages.yml/badge.svg)](https://github.com/Rorix-Internal-Apps/RIXEditor/actions/workflows/pages.yml)
@@ -16,7 +16,7 @@
 
 - **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
 - **Everything included, free:** tables, mentions, paste from Word and Google Docs, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
-- **Fast to load:** from 86 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
+- **Fast to load:** from 91 kB (gzip, ProseMirror included) for the basics. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
 - **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
 - **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
 - **Safe by default:** pasted and loaded HTML is cleaned; scripts and unsafe links never get in.
@@ -106,9 +106,9 @@ What your app downloads (minified, gzip, ProseMirror included):
 
 | Setup | Size |
 |---|---|
-| `/core` basics (with toolbar) | ~86 kB |
-| `/core` + `standard` | ~114 kB |
-| Everything (58 features) | ~158 kB |
+| `/core` basics (with toolbar) | ~91 kB |
+| `/core` + `standard` | ~121 kB |
+| Everything (60 features) | ~165 kB |
 
 About 70 kB of each is ProseMirror, the engine underneath: if your app already uses ProseMirror, that part is shared.
 

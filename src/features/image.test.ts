@@ -44,7 +44,7 @@ describe('image (opt-in)', () => {
     editor.setContent('<figure style="width: 50%; float: right" class="x"><img src="https://x.io/a.png" alt="A cat" onerror="x()"><figcaption>Our <b>cat</b></figcaption></figure><p>b</p>')
     expect(editor.getContent().doc.content![0]).toEqual({
       type: 'image',
-      attrs: { src: 'https://x.io/a.png', alt: 'A cat', width: 50, align: 'right' },
+      attrs: { src: 'https://x.io/a.png', alt: 'A cat', width: 50, align: 'right', href: null, target: null, keep: { class: 'x' } },
       content: [{ type: 'image_caption', content: [{ type: 'text', text: 'Our ' }, { type: 'text', text: 'cat', marks: [{ type: 'bold' }] }] }],
     })
     expect(editor.getHTML()).toMatch(/^<figure style="width: 50%; float: right; margin: 0(px)? 0(px)? 1em 1em;?"><img src="https:\/\/x.io\/a.png" alt="A cat" style="width: 100%;?"><figcaption>Our <strong>cat<\/strong><\/figcaption><\/figure><p>b<\/p>$/)
@@ -53,6 +53,20 @@ describe('image (opt-in)', () => {
     expect(editor.getHTML()).toBe(html)
     editor.setContent('<p>a<img src="/u/b.png">c</p><img src="javascript:alert(1)"><img src="data:image/svg+xml;base64,PHN2Zz4=">')
     expect(editor.getHTML()).toBe('<p>a</p><figure><img src="/u/b.png" alt=""></figure><p>c</p>')
+  })
+
+  it('a linked image: <a><img></a>, <a><figure>, <figure><a> all keep the link; bad links are dropped', () => {
+    const editor = createEditor(document.createElement('div'), { features: { image: true, link: true } })
+    const link = (html: string) => (editor.setContent(html), editor.getContent().doc.content!.find((n) => n.type === 'image')!.attrs)
+    expect(link('<p><a href="https://x.io/big" target="_blank"><img src="https://x.io/a.png"></a></p>')).toMatchObject({ href: 'https://x.io/big', target: '_blank' })
+    expect(link('<a href="https://x.io/big"><figure><img src="https://x.io/a.png"></figure></a>')).toMatchObject({ href: 'https://x.io/big', target: null })
+    expect(link('<figure class="image"><a href="mailto:a@x.io"><img src="https://x.io/a.png"></a><figcaption>c</figcaption></figure>')).toMatchObject({ href: 'mailto:a@x.io' })
+    expect(link('<a href="javascript:alert(1)"><img src="https://x.io/a.png"></a>')).toMatchObject({ href: null, target: null })
+    const html = (editor.setContent('<a href="https://x.io/big" target="_blank"><img src="https://x.io/a.png"></a>'), editor.getHTML())
+    editor.setContent(html)
+    expect(editor.getHTML()).toBe(html)
+    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', href: 'javascript:x' }))).toThrow(/link/)
+    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', href: 'https://x.io', target: '_top' }))).toThrow(/target/)
   })
 
   it('JSON: address, width (1–100 %) and align are checked', () => {
@@ -94,7 +108,7 @@ describe('image: insert, upload, toolbar (UI)', () => {
     expect(editor.getHTML()).toBe('<figure><img src="https://x.io/a.png" alt="A cat"></figure><p>a</p>')
     expect(bar().hidden).toBe(false)
     expect([...bar().querySelectorAll('.editor-button, .editor-dropdown-toggle')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Alternative text', 'Caption', 'Image left, text wraps', 'Image centered', 'Image right, text wraps', 'Image size',
+      'Alternative text', 'Caption', 'Link', 'Image left, text wraps', 'Image centered', 'Image right, text wraps', 'Image size',
     ])
     done()
   })
@@ -122,11 +136,29 @@ describe('image: insert, upload, toolbar (UI)', () => {
     const alt = button(bar(), 'Alternative text').parentElement!.querySelector<HTMLInputElement>('input')!
     alt.value = 'A cat'
     alt.dispatchEvent(new Event('change'))
-    expect(editor.getContent().doc.content![0].attrs).toEqual({ src: 'https://x.io/a.png', alt: 'A cat', width: 50, align: 'left' })
+    expect(editor.getContent().doc.content![0].attrs).toEqual({ src: 'https://x.io/a.png', alt: 'A cat', width: 50, align: 'left', href: null, target: null })
     button(bar(), 'Caption').click()
     expect(editor.getHTML()).toMatch(/<figcaption><\/figcaption><\/figure>/)
     key(el, { key: 'Enter' })
     expect(editor.getHTML()).toMatch(/<figcaption><\/figcaption><\/figure><p><\/p><p><\/p>$/)
+    done()
+  })
+
+  it('image toolbar: Link address + Open in new tab; empty removes the link; a bad address changes nothing', () => {
+    const { el, editor, bar, button, done } = setup({ image: true }, img({ src: 'https://x.io/a.png' }))
+    el.querySelector('.editor-media-frame')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    const panel = button(bar(), 'Link').parentElement!
+    const address = panel.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!
+    const set = (value: string) => ((address.value = value), address.dispatchEvent(new Event('change')))
+    set('javascript:alert(1)')
+    expect(editor.getContent().doc.content![0].attrs!.href).toBeNull()
+    set(' https://x.io/big ')
+    expect(editor.getHTML()).toBe('<figure><a href="https://x.io/big"><img src="https://x.io/a.png" alt=""></a></figure><p></p>')
+    const tab = [...panel.querySelectorAll<HTMLElement>('[role="switch"], input[type="checkbox"]')][0]
+    tab.click()
+    expect(editor.getHTML()).toMatch(/<a href="https:\/\/x.io\/big" target="_blank" rel="noopener noreferrer">/)
+    set('')
+    expect(editor.getHTML()).toBe('<figure><img src="https://x.io/a.png" alt=""></figure><p></p>')
     done()
   })
 

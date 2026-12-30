@@ -26,7 +26,15 @@ export function createSchema(active: ActiveFeature[]): Schema {
     const own = Object.entries(styles).filter(([, style]) => (style.nodes ? style.nodes.includes(name) : nodes[name].textStyles))
     if (own.length) nodes[name] = addBlockStyles(nodes[name], Object.fromEntries(own))
   }
-  return new Schema({ nodes, marks })
+  let built: Schema | undefined
+  for (const { feature, settings } of active) {
+    const change = feature.everySpec?.(settings, () => built!)
+    if (change?.node) for (const name in nodes) nodes[name] = change.node(name, nodes[name])
+    if (change?.mark) for (const name in marks) marks[name] = change.mark(name, marks[name])
+  }
+  const schema = (built = new Schema({ nodes, marks }))
+  schema.cached.readHTML = active.flatMap(({ feature, settings }) => (feature.readHTML ? [feature.readHTML(settings)] : [])) // run by readStyles
+  return schema
 }
 
 /**
@@ -63,6 +71,10 @@ function addBlockStyles(spec: NodeSpec, styles: Record<string, BlockStyle>): Nod
       if (!Object.keys(added).length) return [tag, ...rest] as DOMOutputSpec
       const first = rest[0]
       const hasAttrs = first !== null && typeof first === 'object' && !Array.isArray(first)
+      // A class or style the block already has (a kept box's own) stays, with the block styles' added to it.
+      const own = (hasAttrs ? first : {}) as Record<string, string | undefined>
+      if (own.style && added.style) added.style = `${own.style}; ${added.style}`
+      if (own.class && added.class) added.class = [...new Set(`${added.class} ${own.class}`.split(" "))].join(" ") // the block style's class first
       return (hasAttrs ? [tag, { ...first, ...added }, ...rest.slice(1)] : [tag, added, ...rest]) as DOMOutputSpec
     },
   }

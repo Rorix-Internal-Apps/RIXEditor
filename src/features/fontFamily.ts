@@ -11,6 +11,10 @@ export const DEFAULT_FONTS = [
   'Courier New, Courier, monospace',
 ]
 
+/** `readAll`: any safe font (this exact list, compared by identity; an app's own list is always another array). */
+const ANY_FONT: string[] = []
+const SAFE_FONT = /^[\w\s,'"-]{1,200}$/
+
 /** The first font name, without quotes, lower case: "'Times New Roman', serif" → "times new roman". */
 const firstFont = (value: string) => value.split(',')[0].trim().replace(/^['"]|['"]$/g, '').toLowerCase()
 
@@ -26,17 +30,18 @@ export const fontFamily: Feature<string[]> = {
   settings: (value) => {
     const fonts = value === true ? DEFAULT_FONTS : (value as { fonts?: unknown })?.fonts
     // Letters, digits, spaces, commas, hyphens and quotes only, so a font can never break out of the style attribute.
-    if (!Array.isArray(fonts) || !fonts.length || !fonts.every((f) => typeof f === 'string' && /^[\w\s,'"-]+$/.test(f))) {
+    if (!Array.isArray(fonts) || !fonts.length || !fonts.every((f) => typeof f === 'string' && SAFE_FONT.test(f))) {
       throw new RangeError('fontFamily must be true, false or { fonts: ["Font name, fallback", ...] }')
     }
     return [...new Set(fonts as string[])]
   },
+  readAll: ANY_FONT,
   marks: (fonts) => ({
     fontFamily: {
       attrs: {
         family: {
           validate: (family: unknown) => {
-            if (!fonts.includes(family as string)) throw new RangeError(`Font not allowed: ${family}`)
+            if (fonts === ANY_FONT ? !(typeof family === 'string' && SAFE_FONT.test(family)) : !fonts.includes(family as string)) throw new RangeError(`Font not allowed: ${family}`)
           },
         },
       },
@@ -44,7 +49,7 @@ export const fontFamily: Feature<string[]> = {
         {
           style: 'font-family',
           getAttrs: (value: string) => {
-            const family = fonts.find((font) => firstFont(font) === firstFont(value))
+            const family = fonts === ANY_FONT ? (SAFE_FONT.test(value.trim()) ? value.trim() : null) : fonts.find((font) => firstFont(font) === firstFont(value))
             return family ? { family } : false
           },
         },

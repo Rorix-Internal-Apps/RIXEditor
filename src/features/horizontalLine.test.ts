@@ -37,12 +37,12 @@ describe('horizontal line (opt-in)', () => {
     expect(toolbarButton(el, title).disabled).toBe(true)
   })
 
-  it('loads from JSON and HTML (attributes dropped)', () => {
+  it('loads from JSON and HTML (class and style kept, handlers dropped)', () => {
     const editor = createEditor(document.createElement('div'), { features: { horizontalLine: true }, content: withLine })
     expect(editor.getContent()).toEqual(withLine)
     expect(editor.getHTML()).toBe('<p>a</p><hr><p></p>')
     editor.setContent('<hr class="x" style="border: 5px solid red" onclick="alert(1)">')
-    expect(editor.getHTML()).toBe('<hr>')
+    expect(editor.getHTML()).toBe('<hr class="x" style="border: 5px solid red;">') // its look kept (keepUnknown); the handler dropped
     expect(contentToHTML(withLine)).toBe('<p>a</p><hr><p></p>')
   })
 })

@@ -16,6 +16,7 @@ import type { VideoProvider } from './features/video.js'
 import type { FileOptions } from './features/file.js'
 import type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.js'
 import type { AIConfig } from './features/ai.js'
+import type { ReadStep } from './features/readRules.js'
 
 export type { MentionItem, Mention, MentionTrigger, MentionsConfig } from './features/mentions.js'
 export type { FileInfo, FileOptions } from './features/file.js'
@@ -166,6 +167,17 @@ export interface Features {
   sourceView?: boolean
   /** Paste from Word and Google Docs keeps headings, lists, bold / italic, links and tables. Opt-in. */
   pasteFromOffice?: boolean
+  /**
+   * Read rules: turn another editor's markup into ours as HTML is loaded, shown or pasted, so old posts keep their
+   * formatting: `[{ match: 'span.big', style: { 'font-size': '22px' } }]`. Opt-in.
+   */
+  readRules?: boolean | ReadStep[]
+  /**
+   * Keep HTML no feature understands instead of dropping it (on by default): other editors' classes, styles and
+   * attributes, boxes like <section> or <details>, <abbr> and the like, <audio> / <video>. Everything kept is cleaned
+   * (fixed lists of tags, attributes and styles) and stays editable. `false`: drop it, keeping only its text.
+   */
+  keepUnknown?: boolean
   /** A menu bar above the toolbar (Edit, View, Insert, Format) with the commands of the features that are on. Opt-in. */
   menuBar?: boolean
   /** The browser's spell check (red underline, right-click suggestions); code is skipped. `{ lang: 'en-GB' }` = check in this language. Opt-in. */
@@ -338,6 +350,8 @@ export function resolveFeatures(features: Features = {}, available: Feature<any>
   })
 }
 
-/** Every loaded feature on, e.g. to read any saved content. */
+/** Every loaded feature on, to read any saved content: each with its `readAll` settings unless `features` sets it. */
 export const allFeaturesOn = (available: Feature<any>[], features?: Features): ActiveFeature[] =>
-  resolveFeatures({ ...Object.fromEntries(available.map((f) => [f.name, true])), ...features }, available)
+  resolveFeatures({ ...Object.fromEntries(available.map((f) => [f.name, true])), ...features }, available).map((on) =>
+    on.feature.readAll !== undefined && features?.[on.feature.name as keyof Features] === undefined ? { ...on, settings: on.feature.readAll } : on,
+  )

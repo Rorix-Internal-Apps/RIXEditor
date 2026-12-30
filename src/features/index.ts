@@ -39,6 +39,7 @@ import { indent } from './indent.js'
 import { placeholder } from './placeholder.js'
 import { wordCount } from './wordCount.js'
 import { limit } from './limit.js'
+import { readRules } from './readRules.js'
 import { fullscreen } from './fullscreen.js'
 import { print } from './print.js'
 import { shortcutHelp } from './shortcutHelp.js'
@@ -99,6 +100,7 @@ export const allFeatures: Feature<any>[] = inOrder([
   placeholder,
   wordCount,
   limit,
+  readRules,
   findReplace,
   formatPainter,
   sourceView,

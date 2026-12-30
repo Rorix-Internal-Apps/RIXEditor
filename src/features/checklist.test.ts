@@ -96,7 +96,7 @@ describe('checklist (opt-in)', () => {
     expect((editor.getContent().doc.content![0] as { content: unknown[] }).content).toHaveLength(1)
   })
 
-  it('loads from JSON and HTML (ours, Tiptap task lists, ticks from the checkbox); a bad checked value is rejected', () => {
+  it('loads from JSON and HTML (ours, other editors task lists, ticks from the checkbox); a bad checked value is rejected', () => {
     const editor = createEditor(document.createElement('div'), { features: { checklist: true }, content: list(item('a', true), item('b')) })
     expect(editor.getContent()).toEqual(list(item('a', true), item('b')))
     const html = editor.getHTML()

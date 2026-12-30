@@ -36,6 +36,25 @@ function wordLists(body: HTMLElement) {
   }
 }
 
+/** Text styles our features read (colour, highlight, font, size, bold…, alignment, line height): kept. */
+const TEXT_STYLE = /^(color|background(-color)?|font-(size|family|weight|style)|text-decoration(-line)?|vertical-align|text-align|line-height|list-style-type)$/
+
+/**
+ * Office's own layout, which keepUnknown would otherwise keep: classes (MsoNormal…), list indents and margins, mso-*
+ * styles, lang, ids, dir="ltr" on every line. Only the text styles above stay, for the features to read.
+ */
+function officeLayout(body: HTMLElement) {
+  for (const el of body.querySelectorAll('*')) {
+    for (const name of ['class', 'lang', 'id']) el.removeAttribute(name)
+    if (el.getAttribute('dir')?.toLowerCase() === 'ltr') el.removeAttribute('dir')
+    const style = el.getAttribute('style')
+    if (style === null) continue
+    const kept = style.split(';').filter((d) => TEXT_STYLE.test(d.split(':')[0].trim().toLowerCase()))
+    if (kept.length) el.setAttribute('style', kept.join(';')) // an inert document: never the page
+    else el.removeAttribute('style')
+  }
+}
+
 /**
  * Cleans HTML pasted from Word and Google Docs before the schema reads it: Word list paragraphs → real lists;
  * Google Docs' bold-looking wrapper and its lists nested directly in lists → normal HTML. Everything else (fonts,
@@ -60,6 +79,7 @@ export const pasteFromOffice: Feature = {
             const item = inner.previousElementSibling
             if (item?.tagName === 'LI') item.append(inner)
           }
+          officeLayout(body)
           return body.innerHTML
         },
       },

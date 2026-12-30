@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const LIMIT = 16 * 1024 // basics-only /core, gzip (15 → 16 kB on 2026-12-28: custom toolbar buttons, owner agreed)
+const LIMIT = 22 * 1024 // basics-only /core, gzip (15 → 16 kB on 2026-12-28: custom toolbar buttons; 16 → 17 kB on 2026-12-30: Step 7 hooks; 17 → 21 kB on 2026-12-30: keepUnknown, a basic feature; 21 → 22 kB on 2026-12-30: lists copied as <li>text for other apps; owner agreed all: "do not worry about size")
 const dist = resolve('dist').replace(/\\/g, '/')
 // A text only that feature's code has.
 // Code (class names, labels) and top-level data (emoji, characters, colours): data leaks when features share one file.
@@ -24,6 +24,7 @@ const markers = {
   specialCharacters: "'Currency'",
   highlight: "'No highlight'",
   columns: "'Remove columns (keep the content)'",
+  readRules: 'readRules must be a list',
   columnsIcon: 'x=\\"13\\" y=\\"4\\" width=\\"4.5\\"', // one of its icons, as the build writes it (\"): each icon is its own export, so unused icons drop out too
 }
 
@@ -76,7 +77,10 @@ try {
   // The theme needs light-dark() as written (a build workaround breaks the default "follow the page" theme: vite.config cssTarget)
   const css = readFileSync(`${dist}/style.css`, "utf8")
   if (!css.includes("light-dark(") || css.includes("lightningcss")) errors.push("dist/style.css: light-dark() was rewritten (check cssTarget in vite.config.ts)")
-  console.log(`style.css ${kB(gzipSync(css).length)} (gzip)`)
+  // content.css: the content's look alone, for pages that only show saved content (no editor, no toolbar rules)
+  const content = readFileSync(`${dist}/content.css`, "utf8")
+  if (!content.includes("light-dark(") || !content.includes(".editor-content") || content.includes(".editor-toolbar")) errors.push("dist/content.css: missing the theme or content rules, or has editor rules")
+  console.log(`style.css ${kB(gzipSync(css).length)} · content.css ${kB(gzipSync(content).length)} (gzip)`)
   // The browser build (vite.browser.config.ts) must load without a bundler: no bare imports like "prosemirror-state"
   const browserFiles = readdirSync(`${dist}/browser`, { recursive: true }).filter((f) => String(f).endsWith('.js'))
   for (const file of browserFiles) {

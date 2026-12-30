@@ -10,6 +10,12 @@ export default defineConfig({
     minify: true,
     cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5', 'ios17.5'], // same as vite.config.ts
     // output.minify: library mode keeps whitespace and comments in ES output otherwise (only names are shortened)
-    rollupOptions: { output: { chunkFileNames: 'chunks/[name]-[hash].js', minify: true } },
+    // The chunk with every feature is "features" (Rollup would name it after one of its files, e.g. a feature)
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) => `chunks/${chunk.moduleIds.some((id) => id.replace(/\\/g, '/').endsWith('src/features/index.ts')) ? 'features' : '[name]'}-[hash].js`,
+        minify: true,
+      },
+    },
   },
 })

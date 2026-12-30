@@ -8,7 +8,7 @@ const YT = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
 const VIMEO = 'https://player.vimeo.com/video/76979871?dnt=1'
 const withVideo = (src: string): Content => v({ type: 'doc', content: [{ type: 'video', attrs: { src } }, { type: 'paragraph' }] })
 const out = (src: string, label: string) =>
-  `<figure data-video=""><iframe src="${src.replace(/&/g, '&amp;')}" title="${label} video" loading="lazy" allow="clipboard-write; encrypted-media; picture-in-picture; fullscreen" allowfullscreen="" referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>`
+  `<figure data-video=""><iframe src="${src.replace(/&/g, '&amp;')}" title="${label} video" loading="lazy" allow="clipboard-write; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>`
 // Browsers rewrite inline styles (e.g. "border: 0px;"), so compare without them and check the style on its own.
 const html = (editor: { getHTML(): string }) => {
   const result = editor.getHTML()

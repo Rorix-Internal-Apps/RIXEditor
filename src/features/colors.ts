@@ -1,6 +1,6 @@
 import type { MarkSpec } from 'prosemirror-model'
 import type { EditorState } from 'prosemirror-state'
-import { markAttr, setMark } from '../core/helpers.js'
+import { markAttr, setMark, toHex } from '../core/helpers.js'
 import * as icons from '../icons.js'
 import type { Feature } from './feature.js'
 
@@ -29,15 +29,27 @@ export const DEFAULT_HIGHLIGHT_COLORS: ColorOption[] = [
   c('Orange', '#ffcc80'), c('Purple', '#e1bee7'), c('Red', '#ffcdd2'), c('Grey', '#e0e0e0'),
 ]
 
-/** '#ABC', '#aabbcc' or 'rgb(170, 187, 204)' → '#aabbcc'. Anything else (names, transparent, url(...)) → null. */
-export function toHex(value: string): string | null {
-  const v = value.trim().toLowerCase()
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(v)
-  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
-  if (/^#[0-9a-f]{6}$/.test(v)) return v
-  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*1(?:\.0*)?\s*)?\)$/.exec(v)
-  if (rgb && rgb.slice(1).every((n) => Number(n) <= 255)) return '#' + rgb.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('')
-  return null
+export { toHex } // core/helpers.ts (table cell colours use it too)
+
+/**
+ * hsl() colours (another editor's palette) → '#rrggbb' before the browser reads them: browsers round them to rgb()
+ * differently, so the same HTML would save different colours in Chrome and Safari.
+ */
+const hslToHex = (css: string) =>
+  css.replace(/hsla?\(\s*(-?[\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%\s*(?:[,/]\s*1(?:\.0*)?\s*)?\)/gi, (_, h: string, s: string, l: string) => {
+    const hue = ((+h % 360) + 360) % 360
+    const light = Math.min(+l, 100) / 100
+    const a = (Math.min(+s, 100) / 100) * Math.min(light, 1 - light)
+    const part = (n: number) => {
+      const k = (n + hue / 30) % 12
+      return Math.round(255 * (light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) + 1e-6).toString(16).padStart(2, '0') // 76.4999… is 76.5: round up, as Chrome does
+    }
+    return `#${part(0)}${part(8)}${part(4)}`
+  })
+
+/** In the inert document of HTML being read (never the page), before its styles are read through CSSOM. */
+const readHsl = (root: ParentNode) => {
+  for (const el of root.querySelectorAll('[style*="hsl" i]')) el.setAttribute('style', hslToHex(el.getAttribute('style')!))
 }
 
 function readSettings(value: unknown, name: string, defaults: ColorOption[]): ColorSettings {
@@ -67,6 +79,8 @@ function colorFeature(opts: {
     name: opts.name,
     defaultOn: false,
     settings: (value) => readSettings(value, opts.name, opts.defaults),
+    readAll: { colors: opts.defaults, custom: true },
+    readHTML: () => readHsl,
     marks: ({ colors, custom }) => {
       // Allowed: a palette colour, or any '#rrggbb' when custom colours are on.
       const allowed = (hex: string | null) => (hex && (custom || colors.some((o) => o.color === hex)) ? hex : null)
@@ -135,15 +149,25 @@ export const highlight = colorFeature({
   defaults: DEFAULT_HIGHLIGHT_COLORS,
   spec: (allowed, colors) => ({
     parseDOM: [
-      // <mark> without an allowed colour gets the first palette colour.
-      { tag: 'mark', getAttrs: (dom: HTMLElement) => ({ color: allowed(toHex(dom.style.backgroundColor)) ?? colors[0].color }) },
+      // A bare <mark> gets the first palette colour; one with a class has its colour elsewhere (another editor's CSS):
+      // never invent one (read rules can map such classes).
       {
-        style: 'background-color',
-        getAttrs: (value: string) => {
-          const color = allowed(toHex(value))
-          return color ? { color } : false
+        tag: 'mark',
+        getAttrs: (dom: HTMLElement) => {
+          const color = allowed(toHex(dom.style.backgroundColor))
+          return color ? { color } : dom.classList.length ? false : { color: colors[0].color }
         },
       },
+      // Only on text (span, font): a background on a table, cell, paragraph or list fills its box, it isn't a highlight.
+      // Low priority, so a span that is something else (a mention) stays that.
+      ...['span', 'font'].map((tag) => ({
+        tag,
+        priority: 40,
+        getAttrs: (dom: HTMLElement) => {
+          const color = allowed(toHex(dom.style.backgroundColor))
+          return color ? { color } : false
+        },
+      })),
     ],
     toDOM: (mark) => ['mark', { style: `background-color: ${mark.attrs.color}` }, 0],
   }),

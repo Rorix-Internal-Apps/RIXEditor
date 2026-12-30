@@ -17,7 +17,7 @@ async function size(code) {
 }
 const core = (use) => `import { createEditor } from '${dist}/core.js'\nimport { ${use} } from '${dist}/features.js'\ncreateEditor(document.body, { use: [${use}] })\n`
 // every feature the /features entry exports (not the presets)
-const names = [...readFileSync('src/features-entry.ts', 'utf8').matchAll(/export \{([^}]*)\} from '\.\/features\//g)].flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop())).filter(Boolean)
+const names = [...readFileSync('src/features-entry.ts', 'utf8').matchAll(/export \{([^}]*)\} from '\.\/features\//g)].flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop())).filter((x) => x && !x.startsWith('type '))
 try {
   const basics = await size(`import { createEditor } from '${dist}/core.js'\ncreateEditor(document.body)\n`)
   const full = await size(`import { createEditor } from '${dist}/index.js'\ncreateEditor(document.body)\n`)

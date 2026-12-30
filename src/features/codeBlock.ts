@@ -82,6 +82,10 @@ const leaveAfterTwoEmptyLines: Command = (state, dispatch) => {
   return andThen(removeLines, exitCode)(state, dispatch)
 }
 
+const LANGUAGE = /^[a-z0-9_+-]{1,40}$/i
+/** `readAll`: any safe language name (this exact list, compared by identity). */
+const ANY_LANGUAGE: CodeLanguage[] = []
+
 /**
  * Code block: `<pre><code class="language-…">`, with a language dropdown (configurable list). Opt-in.
  * No syntax highlighting (no extra dependency); the language class lets a page add Prism or highlight.js.
@@ -94,14 +98,15 @@ export const codeBlock: Feature<CodeLanguage[]> = {
     const languages = value === true ? DEFAULT_LANGUAGES : (value as { languages?: unknown })?.languages
     if (!Array.isArray(languages)) throw new RangeError('codeBlock must be true, false or { languages: [{ label, value }] }')
     for (const lang of languages) {
-      if (typeof lang?.label !== 'string' || !lang.label || !/^[a-z0-9_+-]+$/i.test(lang?.value)) {
+      if (typeof lang?.label !== 'string' || !lang.label || !LANGUAGE.test(lang?.value)) {
         throw new RangeError(`Invalid codeBlock language: ${JSON.stringify(lang)} (value: letters, digits, _ + -)`)
       }
     }
     return languages
   },
+  readAll: ANY_LANGUAGE,
   nodes: (languages) => {
-    const known = (value: unknown) => languages.some((lang) => lang.value === value)
+    const known = (value: unknown) => (languages === ANY_LANGUAGE ? typeof value === 'string' && LANGUAGE.test(value) : languages.some((lang) => lang.value === value))
     return {
       code_block: {
         group: 'block',

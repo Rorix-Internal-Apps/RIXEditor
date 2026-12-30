@@ -91,7 +91,6 @@ function playerAttrs(src: string, providers: VideoProvider[]): Record<string, st
     title: `${videoSrc(src, providers)?.label ?? 'Video'} video`,
     loading: 'lazy',
     allow: 'clipboard-write; encrypted-media; picture-in-picture; fullscreen',
-    allowfullscreen: '',
     referrerpolicy: 'strict-origin-when-cross-origin',
     style: 'display: block; width: 100%; aspect-ratio: 16 / 9; border: 0',
   }

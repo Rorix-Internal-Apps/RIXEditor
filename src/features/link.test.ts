@@ -48,7 +48,7 @@ describe('link (opt-in)', () => {
   it('loads links from HTML: bad addresses lose the link (text stays), new tab gets rel="noopener noreferrer"', () => {
     const editor = createEditor(document.createElement('div'), { features: { link: true } })
     editor.setContent('<p><a href="https://x.io" target="_blank" onclick="alert(1)" class="c">a</a> <a href="javascript:alert(1)">b</a> <a href="example.com">c</a></p>')
-    expect(editor.getHTML()).toBe('<p><a href="https://x.io" target="_blank" rel="noopener noreferrer">a</a> b <a href="https://example.com">c</a></p>')
+    expect(editor.getHTML()).toBe('<p><a href="https://x.io" target="_blank" rel="noopener noreferrer" class="c">a</a> b <a href="https://example.com">c</a></p>') // class kept (keepUnknown)
     editor.setContent('<p><a href="https://x.io" target="evil">a</a></p>')
     expect(editor.getContent()).toEqual(linked('https://x.io'))
   })

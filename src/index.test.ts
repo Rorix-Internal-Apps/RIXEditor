@@ -3,6 +3,11 @@ import { createEditor, contentToDOM, contentToHTML, htmlToContent, mentionsOf, r
 import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout, hit testing)
 import { fitPopup } from './core/popup.js'
 import { readFileSync } from 'node:fs'
+import { Node as ProseMirrorNode } from 'prosemirror-model'
+import { allFeatures } from './features/index.js'
+import { allFeaturesOn } from './config.js'
+import { createSchema } from './core/schema.js'
+import { contentToDoc, docToHTML } from './content.js'
 
 /** Wrap a document in our saved format. */
 const v = (doc: DocJSON): Content => ({ version: 1, doc })
@@ -79,6 +84,95 @@ describe('createEditor', () => {
   })
 })
 
+const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks && { marks }) })
+const p = (...content: unknown[]) => ({ type: 'paragraph', content })
+const every: DocJSON = {
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 4, align: 'center', lineHeight: 1.5, indent: 1, className: 'lead' }, content: [t('Heading')] },
+    {
+      type: 'paragraph',
+      attrs: { align: 'justify', lineHeight: 2, indent: 2, className: 'note', keep: { class: 'lead', 'data-x': '1', lang: 'en' } },
+      content: [
+        t('marks', [{ type: 'bold' }, { type: 'italic' }, { type: 'underline' }, { type: 'strike' }]),
+        t(' sup', [{ type: 'superscript' }]),
+        t(' sub', [{ type: 'subscript' }]),
+        t(' kept', [{ type: 'keep_inline', attrs: { tag: 'abbr', attrs: { title: 'Kept' } } }, { type: 'bold', attrs: { keep: { class: 'b' } } }]),
+        t(' code', [{ type: 'code' }]),
+        t(' styled', [{ type: 'fontFamily', attrs: { family: 'Georgia, serif' } }, { type: 'fontSize', attrs: { size: 18 } }, { type: 'textColor', attrs: { color: '#d32f2f' } }, { type: 'highlight', attrs: { color: '#fff59d' } }]),
+        t(' link', [{ type: 'link', attrs: { href: 'https://example.com/a', target: '_blank' } }]),
+        { type: 'hard_break' },
+        { type: 'mention', attrs: { trigger: '@', id: 'u1', label: 'Ada' } },
+        t(' '),
+        { type: 'bookmark', attrs: { id: 'top' } },
+        t('end'),
+      ],
+    },
+    { type: 'bullet_list', attrs: { listStyle: 'square' }, content: [{ type: 'list_item', content: [p(t('bullet'))] }] },
+    { type: 'ordered_list', attrs: { order: 3, reversed: true, listStyle: 'lower-roman' }, content: [{ type: 'list_item', content: [p(t('numbered'))] }] },
+    { type: 'checklist', content: [{ type: 'checklist_item', attrs: { checked: true }, content: [p(t('done'))] }, { type: 'checklist_item', attrs: { checked: false }, content: [p(t('open'))] }] },
+    { type: 'blockquote', content: [p(t('quote'))] },
+    { type: 'callout', attrs: { kind: 'warning' }, content: [p(t('careful'))] },
+    { type: 'code_block', attrs: { language: 'javascript' }, content: [t('let a = 1\n  b')] },
+    { type: 'horizontal_rule' },
+    {
+      type: 'table',
+      attrs: { caption: 'Prices' },
+      content: [
+        { type: 'table_row', content: [{ type: 'table_header', attrs: { colspan: 1, rowspan: 1, colwidth: [120], background: '#fff3e0' }, content: [p(t('H'))] }, { type: 'table_header', attrs: { colspan: 1, rowspan: 1, colwidth: null }, content: [p(t('H2'))] }] },
+        { type: 'table_row', content: [{ type: 'table_cell', attrs: { colspan: 2, rowspan: 1, colwidth: null, background: '#e3f2fd' }, content: [p(t('wide'))] }] },
+      ],
+    },
+    { type: 'image', attrs: { src: 'https://example.com/a.png', alt: 'A', width: 50, align: 'right', href: 'https://example.com/big', target: '_blank' }, content: [{ type: 'image_caption', content: [t('Caption')] }] },
+    { type: 'video', attrs: { src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', width: 75, align: 'left' } },
+    { type: 'link_cards', content: [{ type: 'link_card', attrs: { href: 'https://example.com/', title: 'Example', description: 'About', image: 'https://example.com/i.png', site: 'example.com', icon: 'https://example.com/f.png' } }] },
+    { type: 'columns', content: [{ type: 'column', attrs: { size: 2 }, content: [p(t('left'))] }, { type: 'column', attrs: { size: 1 }, content: [p(t('right'))] }] },
+    p(t('file '), { type: 'file', attrs: { url: 'https://example.com/f.pdf', name: 'f.pdf', size: 1234, type: 'application/pdf' } }),
+    { type: 'keep_block', attrs: { tag: 'section', attrs: { class: 'box', style: 'border: 1px solid rgb(204, 204, 204); padding: 8px' } }, content: [p(t('in a box'))] },
+    { type: 'keep_textblock', attrs: { tag: 'div', attrs: { class: 'info' }, align: 'center', lineHeight: 1.5, indent: 1, className: 'note' }, content: [t('info')] },
+    { type: 'keep_object', attrs: { tag: 'video', attrs: { src: 'https://example.com/v.mp4', controls: '' }, children: [{ tag: 'track', attrs: { src: '/v.vtt', kind: 'captions' } }] } },
+  ],
+}
+
+describe('HTML as the only saved format (getHTML → setContent)', () => {
+  it('every block, text style and setting comes back the same (and the test covers every one)', () => {
+    const schema = createSchema(allFeaturesOn(allFeatures))
+    const doc = ProseMirrorNode.fromJSON(schema, every)
+    doc.check()
+    const html = docToHTML(doc)
+    const back = contentToDoc(html, schema)
+    expect(back.toJSON()).toEqual(doc.toJSON())
+    expect(docToHTML(back)).toBe(html)
+    // A new feature's node, mark or setting must be added above
+    const nodes = new Set<string>(), marks = new Set<string>(), attrs = new Set<string>()
+    doc.descendants((node) => {
+      nodes.add(node.type.name)
+      node.marks.forEach((m) => marks.add(m.type.name))
+      for (const [name, value] of Object.entries(node.attrs)) if (value !== node.type.spec.attrs?.[name]?.default) attrs.add(`${node.type.name}.${name}`)
+    })
+    nodes.add('doc')
+    expect([...nodes].sort()).toEqual(Object.keys(schema.nodes).sort())
+    expect([...marks].sort()).toEqual(Object.keys(schema.marks).sort())
+    const settable = Object.values(schema.nodes).flatMap((type) => Object.keys(type.spec.attrs ?? {}).map((a) => `${type.name}.${a}`))
+    // (left at their defaults: other cells show them)
+    // (keep: one of each kind above; the rest of the nodes work the same)
+    expect(settable.filter((a) => !attrs.has(a) && !a.endsWith('.keep')).sort()).toEqual(['table_cell.colwidth', 'table_cell.rowspan', 'table_header.colspan', 'table_header.rowspan'])
+  })
+
+  it('reads other editors\' colours and boxes correctly', () => {
+    const schema = createSchema(allFeaturesOn(allFeatures))
+    const json = (html: string) => JSON.stringify(contentToDoc(html, schema).toJSON())
+    // A background on a table, a cell or a paragraph fills its box: not a highlight on the text
+    expect(json('<table style="background-color:#eeeeee"><tr><td style="background-color:green">A</td><td>B</td></tr></table><p style="background-color:#ffff00">p</p>')).not.toContain('highlight')
+    expect(json('<p><span style="background-color:#ffff00">y</span></p>')).toContain('"highlight","attrs":{"color":"#ffff00"')
+    // A <mark> coloured by its class (another editor's CSS) gets no invented colour; a bare one gets the first
+    expect(json('<p><mark class="pen-green">g</mark></p>')).not.toContain('highlight')
+    expect(json('<p><mark>m</mark></p>')).toContain('"highlight"')
+    // hsl() colours become the same hex in every browser (round halves up)
+    expect(json('<p><span style="color:hsl(0, 75%, 60%)">r</span> <span style="background-color:hsl(60,75%,60%)">y</span></p>')).toMatch(/"color":"#e64d4d".*"color":"#e6e64d"/)
+  })
+})
+
 describe('saving and loading', () => {
   const rich: DocJSON = {
     type: 'doc',
@@ -129,6 +223,37 @@ describe('saving and loading', () => {
     expect(contentToHTML(v(rich))).toBe(html)
     expect(() => contentToHTML({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
     expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
+  })
+
+  it('contentToHTML / contentToDOM show any safe value an editor may have saved (own lists, custom colours); editors stay strict', () => {
+    const text = (marks: unknown[]) => [{ type: 'text', text: 'x', marks }]
+    const saved = v({
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 5 }, content: text([{ type: 'textColor', attrs: { color: '#123456' } }, { type: 'highlight', attrs: { color: '#abcdef' } }]) },
+        { type: 'paragraph', attrs: { lineHeight: 1.8 }, content: text([{ type: 'fontSize', attrs: { size: 20 } }, { type: 'fontFamily', attrs: { family: 'Inter, sans-serif' } }]) },
+        { type: 'code_block', attrs: { language: 'rust' }, content: [{ type: 'text', text: 'fn' }] },
+      ],
+    } as DocJSON)
+    const html = contentToHTML(saved)
+    expect(html).toMatch(/^<h5[^>]*>/)
+    expect(html).toMatch(/color: (#123456|rgb\(18, 52, 86\))/)
+    expect(html).toMatch(/background-color: (#abcdef|rgb\(171, 205, 239\))/)
+    expect(html).toMatch(/line-height: 1\.8/)
+    expect(html).toMatch(/font-size: 20px/)
+    expect(html).toMatch(/font-family: Inter, sans-serif/)
+    expect(html).toContain('<code class="language-rust">')
+    expect(contentToHTML(html)).toBe(html) // the same HTML read back keeps all of it
+    const box = document.createElement('div')
+    box.append(contentToDOM(saved))
+    expect(box.innerHTML).toBe(html)
+    // Only safe values: no font that could break out of the style
+    expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'fontFamily', attrs: { family: 'x; background: url(y)' } }]) }] }))).toThrow(/Font not allowed/)
+    // An app's own features still decide when given, and an editor keeps its own lists
+    expect(() => contentToHTML(saved, { features: { fontSize: { sizes: [12] } } })).toThrow(/Font size not allowed/)
+    const editor = createEditor(document.createElement('div'), { features: { textColor: true } })
+    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'textColor', attrs: { color: '#123456' } }]) }] }))).toThrow(/Colour not allowed/)
+    editor.destroy()
   })
 
   it('contentToDOM gives the same elements as a fragment (no HTML string), and throws like contentToHTML', () => {
@@ -218,13 +343,13 @@ describe('saving and loading', () => {
         '<script>alert(2)</script>' +
         '<p><a href="javascript:alert(3)" onclick="alert(4)">click me</a></p>' +
         '<img src="x" onerror="alert(5)">' +
-        '<p style="color:red" onmouseover="alert(6)" class="x">plain</p>' +
+        '<p style="color:red" onmouseover="alert(6)" class="x">plain</p>' + // the class is kept (keepUnknown), the rest dropped
         '<iframe src="https://example.com"></iframe>' +
         '<ol start="javascript:1"><li>item</li></ol>',
     )
     const out = editor.getHTML()
-    expect(out).toBe('<p>Hi</p><p>click me</p><p>plain</p><ol><li><p>item</p></li></ol>')
-    expect(out).not.toMatch(/script|alert|javascript|onclick|onerror|onmouseover|style|class|<a|<img|<iframe/)
+    expect(out).toBe('<p>Hi</p><p>click me</p><p class="x">plain</p><ol><li><p>item</p></li></ol>')
+    expect(out).not.toMatch(/script|alert|javascript|onclick|onerror|onmouseover|style|<a|<img|<iframe/)
   })
 
   it('loading HTML does not run scripts', () => {
@@ -706,7 +831,7 @@ describe('theme (light / dark)', () => {
   })
 
   // The stylesheet: colours only in the theme block, and readable text (WCAG AA) in both themes
-  const css = readFileSync('src/style.css', 'utf8') // tests run from the package folder
+  const css = readFileSync('src/content.css', 'utf8') + readFileSync('src/style.css', 'utf8') // style.css imports content.css (tests run from the package folder)
   const block = css.slice(css.indexOf(':where(.editor-root, :not'), css.indexOf('}', css.indexOf(':where(.editor-root, :not')))
   const vars = Object.fromEntries([...block.matchAll(/--re-([\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]))
 
@@ -1084,14 +1209,11 @@ describe('strict CSP (style-src without unsafe-inline): styles are read from the
     const parse = DOMParser.prototype.parseFromString
     return vi.spyOn(DOMParser.prototype, 'parseFromString').mockImplementation(function (this: DOMParser, html: string, type: DOMParserSupportedType) {
       const doc = parse.call(this, html, type)
-      for (const el of doc.querySelectorAll<HTMLElement>('[style]')) {
-        const attr = el.getAttribute('style')!
-        el.style.cssText = ''
-        el.setAttribute('data-css', attr) // jsdom ties the attribute to el.style: keep it aside, put it back below
-      }
-      for (const el of doc.querySelectorAll<HTMLElement>('[data-css]')) {
-        Object.defineProperty(el, 'getAttribute', { value: (name: string) => (name === 'style' ? el.dataset.css! : Element.prototype.getAttribute.call(el, name)) })
-        el.setAttribute('style', '') // matched by [style], empty CSSOM until readStyles sets it
+      const css = new Map<HTMLElement, string>() // jsdom ties the attribute to el.style: keep it aside
+      for (const el of doc.querySelectorAll<HTMLElement>('[style]')) css.set(el, el.getAttribute('style')!)
+      for (const [el, attr] of css) {
+        el.style.cssText = '' // empty CSSOM until readStyles sets it; the attribute is still there (matched by [style])
+        Object.defineProperty(el, 'getAttribute', { value: (name: string) => (name === 'style' ? attr : Element.prototype.getAttribute.call(el, name)) })
       }
       return doc
     })

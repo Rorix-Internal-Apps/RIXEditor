@@ -8,6 +8,8 @@
  */
 export const FEATURE_ORDER = [
   'limit', // first: its paste (cut to fit) before the other features' paste handling
+  'readRules', // its readHTML first: other features' readHTML (colours) then see the HTML its rules made
+  'keepUnknown', // its inline mark first, so a kept <span class> wraps the formatting inside it, as in the HTML it came from
   'fontFamily',
   'fontSize',
   'link',

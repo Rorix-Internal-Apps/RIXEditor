@@ -4,6 +4,9 @@ import * as icons from '../icons.js'
 import type { Feature } from './feature.js'
 
 export const DEFAULT_LINE_HEIGHTS = [1, 1.15, 1.5, 2]
+/** `readAll`: any line height the settings allow (this exact list, compared by identity). */
+const ANY_HEIGHT: number[] = []
+const isHeight = (n: unknown) => typeof n === 'number' && n > 0 && n <= 10
 
 /**
  * Line height of paragraphs and headings: a dropdown with the configured values (multiples of the font size).
@@ -15,24 +18,28 @@ export const lineHeight: Feature<number[]> = {
   defaultOn: false,
   settings: (value) => {
     const heights = value === true ? DEFAULT_LINE_HEIGHTS : (value as { heights?: unknown })?.heights
-    if (!Array.isArray(heights) || !heights.length || !heights.every((n) => typeof n === 'number' && n > 0 && n <= 10)) {
+    if (!Array.isArray(heights) || !heights.length || !heights.every(isHeight)) {
       throw new RangeError('lineHeight must be true, false or { heights: [numbers like 1.5] }')
     }
     return [...new Set(heights as number[])].sort((a, b) => a - b)
   },
-  blockStyles: (heights) => ({
-    lineHeight: {
-      default: null,
-      validate: (value) => {
-        if (value !== null && !heights.includes(value as number)) throw new RangeError(`Line height not allowed: ${value}`)
+  readAll: ANY_HEIGHT,
+  blockStyles: (heights) => {
+    const allowed = (value: unknown) => (heights === ANY_HEIGHT ? isHeight(value) : heights.includes(value as number))
+    return {
+      lineHeight: {
+        default: null,
+        validate: (value) => {
+          if (value !== null && !allowed(value)) throw new RangeError(`Line height not allowed: ${value}`)
+        },
+        parse: (dom) => {
+          const value = Number(dom.style.lineHeight) // unitless values only ("1.5"); "24px" etc. are dropped
+          return allowed(value) ? value : null
+        },
+        css: (value) => `line-height: ${value}`,
       },
-      parse: (dom) => {
-        const value = Number(dom.style.lineHeight) // unitless values only ("1.5"); "24px" etc. are dropped
-        return heights.includes(value) ? value : null
-      },
-      css: (value) => `line-height: ${value}`,
-    },
-  }),
+    }
+  },
   toolbar: (_schema, heights) => {
     const current = (state: EditorState) => blockAttr(state, 'lineHeight')
     return {
