@@ -1,6 +1,6 @@
 import { DOMParser as SchemaParser, type Mark, type Node, type Schema } from 'prosemirror-model'
-import { markdownToDOM } from '../core/markdown.js'
-import type { Feature, TextFormat } from './feature.js'
+import { markdownToDOM } from '../engine/markdown.js'
+import type { Feature, TextFormat } from '../registry/feature.js'
 
 /**
  * Markdown in and out: `editor.getMarkdown()` and `editor.setContent(text, { format: 'markdown' })`, e.g. for a chat
@@ -10,7 +10,7 @@ import type { Feature, TextFormat } from './feature.js'
  * bullet (-), numbered (1.) and task lists (- [ ] / - [x]), nested, > quotes, ``` code blocks (with the language),
  * --- lines, ![pictures](src). A mention is written as its text (`@Ada`): the app keeps the ids (`mentionsOf`).
  * Everything else keeps only its text (tables, callouts, columns: their paragraphs; underline, colours, fonts: dropped).
- * Read back through the same cleaning as HTML (core/markdown.ts, then the schema): what this writes loads back the same.
+ * Read back through the same cleaning as HTML (engine/markdown.ts, then the schema): what this writes loads back the same.
  */
 
 const WORD = /[\p{L}\p{N}]/u // a letter or digit (\w would count _ too)

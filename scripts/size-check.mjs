@@ -16,7 +16,7 @@ const markers = {
   table: "'Insert table'",
   slashMenu: 'editor-slash-bubble',
   ai: 'editor-ai-panel',
-  markdown: '(?<!\\w)_', // core/markdown.ts (only AI uses it): a piece of its _italic_ pattern
+  markdown: '(?<!\\w)_', // engine/markdown.ts (only AI uses it): a piece of its _italic_ pattern
   dragHandle: 'editor-drag-handle',
   findReplace: "'Find and replace'",
   file: 'editor-file-name',

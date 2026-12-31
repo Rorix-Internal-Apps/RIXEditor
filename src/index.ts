@@ -1,6 +1,6 @@
-import { featureList } from './features/index.js'
+import { featureList } from './registry/featureList.js'
 import { allFeaturesOn, type Features } from './config.js'
-import { createSchema } from './core/schema.js'
+import { createSchema } from './engine/schema.js'
 import { createEditorWith, htmlToContentWith, readContent, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
 import { type Content, browserDocument, docToFragment, docToHTML } from './content.js'
 

@@ -1,9 +1,9 @@
 import { Plugin, type Command } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { docToDOM } from '../content.js'
-import { isMac } from '../core/helpers.js'
+import { isMac } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * Prints the document only: a hidden frame gets the page's stylesheets and the document's HTML (built by the

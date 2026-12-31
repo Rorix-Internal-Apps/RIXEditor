@@ -1,8 +1,8 @@
 import { Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { Bubble } from '../core/bubble.js'
+import { Bubble } from '../engine/bubble.js'
 import { icon } from '../icons.js'
-import type { Feature, Shortcut, ToolbarControl } from './feature.js'
+import type { Feature, Shortcut, ToolbarControl } from '../registry/feature.js'
 
 /** One entry of the menu. `name` is searched too (e.g. h2, bulletList). */
 interface Item {

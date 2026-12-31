@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
-import { textHidden } from '../core/helpers.js'
+import { textHidden } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature, Shortcut } from './feature.js'
+import type { Feature, Shortcut } from '../registry/feature.js'
 
 interface Match {
   from: number

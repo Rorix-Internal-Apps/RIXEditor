@@ -1,6 +1,6 @@
 import { Plugin, PluginKey, type Command } from 'prosemirror-state'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 const key = new PluginKey<boolean>('fullscreen')
 

@@ -1,5 +1,5 @@
 import { Plugin } from 'prosemirror-state'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** HTML copied from word processors or online documents (they mark their clipboard HTML in these ways). */
 const DOCUMENT = /mso-|class="?Mso|docs-internal-guid/i

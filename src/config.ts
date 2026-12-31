@@ -1,5 +1,5 @@
-import type { ActiveFeature, Feature } from './features/feature.js'
-import { FEATURE_ORDER, inOrder } from './features/order.js'
+import type { ActiveFeature, Feature } from './registry/feature.js'
+import { FEATURE_ORDER, inOrder } from './registry/featureOrder.js'
 import type { Content } from './content.js'
 import type { HeadingLevel } from './features/heading.js'
 import type { ColorOption } from './features/colors.js'

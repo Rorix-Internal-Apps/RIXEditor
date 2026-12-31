@@ -1,12 +1,12 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
-import { formPlugin, openForm } from '../core/bubble.js'
-import { canInsertBlock, insertBlockNode } from '../core/helpers.js'
-import { boxAt, boxAttrs, boxControls, boxStyle, MediaBox, readBox } from '../core/media.js'
-import { contextToolbar } from '../core/toolbar.js'
+import { formPlugin, openForm } from '../engine/bubble.js'
+import { canInsertBlock, insertBlockNode } from '../engine/helpers.js'
+import { boxAt, boxAttrs, boxControls, boxStyle, MediaBox, readBox } from '../engine/media.js'
+import { contextToolbar } from '../engine/toolbar.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export type VideoProvider = 'youtube' | 'vimeo'
 
@@ -209,7 +209,7 @@ export const video: Feature<VideoSettings> = {
   }),
 }
 
-/** The floating toolbar above the video while the cursor is in it (core/toolbar.ts draws it). */
+/** The floating toolbar above the video while the cursor is in it (engine/toolbar.ts draws it). */
 const floatingToolbar = () =>
   contextToolbar({
     label: 'Video',

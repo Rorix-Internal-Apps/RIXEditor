@@ -3,7 +3,7 @@ import { createEditor } from '../index.js'
 import { ctrl, press as keyIn, selectText, toolbarButton, type, typingView } from '../testing.js'
 import { slashMenu } from './slashMenu.js'
 import { ai } from './ai.js'
-import { markdownToDOM } from '../core/markdown.js'
+import { markdownToDOM } from '../engine/markdown.js'
 import type { AIConfig, AIRequest } from './ai.js'
 
 const setup = (content: string, ai: AIConfig, features = {}, more = {}) => {

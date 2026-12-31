@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, repairContent } from './core-entry.js'
 import * as optional from './features-entry.js'
 import { createEditor as createFullEditor, defaultToolbar as fullDefaultToolbar } from './index.js'
-import { featureList } from './features/index.js'
-import { coreFeatures } from './features/coreFeatures.js'
-import { FEATURE_ORDER } from './features/order.js'
+import { featureList } from './registry/featureList.js'
+import { coreFeatures } from './registry/coreFeatures.js'
+import { FEATURE_ORDER } from './registry/featureOrder.js'
 import { labels } from './testing.js'
 
 const { table, link, underline, subscript, spellCheck, dragHandle } = optional

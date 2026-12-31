@@ -1,7 +1,7 @@
 import type { EditorState } from 'prosemirror-state'
-import { blockAttr, setBlockAttr } from '../core/helpers.js'
+import { blockAttr, setBlockAttr } from '../engine/helpers.js'
 import type { StyleOption } from '../config.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 const CLASS_NAME = /^[a-z_][\w-]*$/i
 

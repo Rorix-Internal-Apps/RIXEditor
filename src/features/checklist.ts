@@ -2,9 +2,9 @@ import type { Node, NodeType } from 'prosemirror-model'
 import { Plugin, type Command } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list'
-import { findList, toggleList } from '../core/helpers.js'
+import { findList, toggleList } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Ctrl/Cmd+Enter: tick / untick the checklist item the cursor is in. */
 const toggleChecked =

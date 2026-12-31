@@ -1,10 +1,10 @@
 import type { Node, NodeType } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { Bubble } from '../core/bubble.js'
+import { Bubble } from '../engine/bubble.js'
 import * as icons from '../icons.js'
 import { ANCHOR_ID } from './link.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Every bookmark name in the document, in order (for the link popup's list and to avoid duplicates). */
 export function bookmarkNames(state: EditorState): string[] {

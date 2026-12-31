@@ -1,4 +1,4 @@
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * One read rule: for every element that `match`es (a CSS selector) in HTML being loaded, shown or pasted, change it

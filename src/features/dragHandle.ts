@@ -1,9 +1,9 @@
 import { Fragment, type Node, type ResolvedPos } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
-import { isMac, textHidden } from '../core/helpers.js'
+import { isMac, textHidden } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature, Shortcut } from './feature.js'
+import type { Feature, Shortcut } from '../registry/feature.js'
 
 /** The keys that move the cursor's block (ProseMirror key names), or false for none. */
 interface Settings {

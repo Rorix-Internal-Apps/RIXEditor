@@ -1,5 +1,5 @@
 import { InputRule, inputRules, undoInputRule, emDash, ellipsis, smartQuotes } from 'prosemirror-inputrules'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 // Never in code blocks (inputrules' default) nor in inline code.
 const options = { inCodeMark: false }

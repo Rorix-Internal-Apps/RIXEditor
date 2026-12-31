@@ -1,9 +1,9 @@
 import { bulletList, orderedList, listItem, liftListItem, splitListItem, sinkListItem } from 'prosemirror-schema-list'
 import { DOMSerializer, type Schema } from 'prosemirror-model'
 import { Plugin } from 'prosemirror-state'
-import { findList, toggleList } from '../core/helpers.js'
+import { findList, toggleList } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * Copied lists as most apps write them, `<li>text<ul>…` (no paragraph first in an item), so chat boxes and mail keep

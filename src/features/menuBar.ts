@@ -1,7 +1,7 @@
 import { selectAll } from 'prosemirror-commands'
-import { menuBar as drawMenuBar } from '../core/toolbar.js'
+import { menuBar as drawMenuBar } from '../engine/toolbar.js'
 import { icon } from '../icons.js'
-import type { Feature, ToolbarButton } from './feature.js'
+import type { Feature, ToolbarButton } from '../registry/feature.js'
 
 /** The menus, by toolbar name ('|' = separator). Items of features that are off are left out. */
 const MENUS = [

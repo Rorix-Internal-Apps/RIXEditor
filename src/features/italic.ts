@@ -1,7 +1,7 @@
 import { toggleMark } from 'prosemirror-commands'
-import { markButton } from '../core/helpers.js'
+import { markButton } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Italic: `<em>` (also reads `<i>`), Ctrl/Cmd+I. On by default. */
 export const italic: Feature = {

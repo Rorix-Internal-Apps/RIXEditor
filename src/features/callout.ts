@@ -1,8 +1,8 @@
 import type { NodeType } from 'prosemirror-model'
 import type { Command, EditorState } from 'prosemirror-state'
-import { findAround, unwrapBlocks, wrapBlocks } from '../core/helpers.js'
+import { findAround, unwrapBlocks, wrapBlocks } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** The kinds of callout box, in menu order. Each has its own colour and icon (style.css). */
 export const CALLOUT_KINDS = ['info', 'tip', 'warning', 'error'] as const

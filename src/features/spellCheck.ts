@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Code (code blocks, inline code) is never spell-checked: editor-only attributes, never in the saved HTML. */
 function codeDecorations(doc: Node): DecorationSet {

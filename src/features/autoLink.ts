@@ -2,8 +2,8 @@ import type { MarkType, Node } from 'prosemirror-model'
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state'
 import { ReplaceStep } from 'prosemirror-transform'
 import { canLink, cleanHref } from './link.js'
-import { pastingPlain } from '../core/helpers.js'
-import type { Feature } from './feature.js'
+import { pastingPlain } from '../engine/helpers.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Web addresses (with https:// or www.) and email addresses. Trailing punctuation is not part of the link. */
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?'")\]}]|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi

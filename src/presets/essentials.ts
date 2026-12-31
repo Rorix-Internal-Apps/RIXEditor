@@ -1,4 +1,4 @@
-import type { Feature } from '../features/feature.js'
+import type { Feature } from '../registry/feature.js'
 import { underline } from '../features/underline.js'
 import { strikethrough } from '../features/strikethrough.js'
 import { link } from '../features/link.js'

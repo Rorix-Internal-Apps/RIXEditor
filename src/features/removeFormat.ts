@@ -1,6 +1,6 @@
 import type { Command } from 'prosemirror-state'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * Removes formatting from the selection: every text style (bold, colour, font size…) and the block

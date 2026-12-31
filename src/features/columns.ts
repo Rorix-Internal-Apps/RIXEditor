@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, Selection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { contextToolbar } from '../core/toolbar.js'
+import { contextToolbar } from '../engine/toolbar.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** The layouts: each column's share of the width. */
 const LAYOUTS = [
@@ -186,7 +186,7 @@ export const columns: Feature = {
   }),
 }
 
-/** The floating toolbar above the columns block while the cursor is in it (core/toolbar.ts draws it). */
+/** The floating toolbar above the columns block while the cursor is in it (engine/toolbar.ts draws it). */
 const floatingToolbar = () =>
   contextToolbar({
     label: 'Columns',

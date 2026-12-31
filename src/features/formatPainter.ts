@@ -2,7 +2,7 @@ import type { Mark } from 'prosemirror-model'
 import { Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** The copied text styles while the painter is on; null when it's off. */
 const key = new PluginKey<readonly Mark[] | null>('formatPainter')

@@ -27,10 +27,10 @@ import {
   toggleHeader,
 } from 'prosemirror-tables'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { canInsertBlock, insertBlockNode, toHex } from '../core/helpers.js'
-import { contextToolbar } from '../core/toolbar.js'
+import { canInsertBlock, insertBlockNode, toHex } from '../engine/helpers.js'
+import { contextToolbar } from '../engine/toolbar.js'
 import * as icons from '../icons.js'
-import type { DropdownOption, Feature } from './feature.js'
+import type { DropdownOption, Feature } from '../registry/feature.js'
 import type { ColorOption } from './colors.js'
 
 export interface TableSettings {
@@ -342,7 +342,7 @@ export const table: Feature<TableSettings> = {
   }),
 }
 
-/** The floating toolbar above the table while the cursor is in it (core/toolbar.ts draws it). */
+/** The floating toolbar above the table while the cursor is in it (engine/toolbar.ts draws it). */
 const floatingToolbar = ({ colors, custom }: TableSettings) =>
   contextToolbar({
     label: 'Table',

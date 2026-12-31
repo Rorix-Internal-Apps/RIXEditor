@@ -1,8 +1,8 @@
 import { chainCommands } from 'prosemirror-commands'
 import type { NodeSpec, NodeType } from 'prosemirror-model'
 import type { Command, EditorState } from 'prosemirror-state'
-import { andThen, isBlock, liftFromList, setTextBlock } from '../core/helpers.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import { andThen, isBlock, liftFromList, setTextBlock } from '../engine/helpers.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6
 

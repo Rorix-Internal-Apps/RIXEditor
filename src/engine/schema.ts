@@ -1,5 +1,5 @@
 import { Schema, type MarkSpec, type NodeSpec, type DOMOutputSpec, type TagParseRule } from 'prosemirror-model'
-import type { ActiveFeature, BlockStyle } from '../features/feature.js'
+import type { ActiveFeature, BlockStyle } from '../registry/feature.js'
 
 /**
  * Builds the document rules: the base (doc, paragraph, text) plus what each enabled feature adds.

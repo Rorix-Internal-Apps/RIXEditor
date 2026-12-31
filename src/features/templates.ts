@@ -3,7 +3,7 @@ import type { Command } from 'prosemirror-state'
 import { contentToDoc } from '../content.js'
 import type { TemplateOption } from '../config.js'
 import * as icons from '../icons.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 /** More templates than this get a search box in the menu. */
 const SEARCH_FROM = 9

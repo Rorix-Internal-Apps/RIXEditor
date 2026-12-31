@@ -1,9 +1,9 @@
 import { chainCommands } from 'prosemirror-commands'
 import type { Command } from 'prosemirror-state'
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list'
-import { inList, updateBlockAttr } from '../core/helpers.js'
+import { inList, updateBlockAttr } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export const MAX_INDENT = 8
 const STEP_PX = 40

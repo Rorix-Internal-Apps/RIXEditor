@@ -1,7 +1,7 @@
 import type { Node, NodeSpec } from 'prosemirror-model'
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import type { ToolbarControl } from '../features/feature.js'
+import type { ToolbarControl } from '../registry/feature.js'
 import * as icons from '../icons.js'
 
 // Boxed blocks (images, videos): a width in % of the text, and left / right (text wraps) or centred.

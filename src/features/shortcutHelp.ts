@@ -1,9 +1,9 @@
 import { Plugin, PluginKey } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { formPlugin, openForm } from '../core/bubble.js'
-import { isMac } from '../core/helpers.js'
+import { formPlugin, openForm } from '../engine/bubble.js'
+import { isMac } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature, Shortcut, ToolbarControl } from './feature.js'
+import type { Feature, Shortcut, ToolbarControl } from '../registry/feature.js'
 
 const key = new PluginKey<boolean>('shortcutHelp')
 const open = openForm(key)

@@ -1,9 +1,9 @@
 import { chainCommands, exitCode, newlineInCode } from 'prosemirror-commands'
 import type { Node as ProseNode, NodeType } from 'prosemirror-model'
 import { TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
-import { andThen, isBlock, liftFromList, setTextBlock } from '../core/helpers.js'
+import { andThen, isBlock, liftFromList, setTextBlock } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export interface CodeLanguage {
   /** Shown in the dropdown, e.g. 'JavaScript'. */

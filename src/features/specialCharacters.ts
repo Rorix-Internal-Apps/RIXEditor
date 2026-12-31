@@ -1,6 +1,6 @@
-import { insertText } from '../core/helpers.js'
+import { insertText } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export interface CharacterGroup {
   /** Group heading, e.g. 'Currency'. */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEditor } from '../index.js'
 import { resolveFeatures, type Features } from '../config.js'
-import { featureList } from './index.js'
+import { featureList } from '../registry/featureList.js'
 import { mentions } from './mentions.js'
 import { submit } from './submit.js'
 import { ctrl, key, press, type, typingView, viewHTML } from '../testing.js'

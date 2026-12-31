@@ -1,7 +1,7 @@
 import type { NodeType } from 'prosemirror-model'
 import type { Command, EditorState } from 'prosemirror-state'
-import { andThen, findList, toggleList } from '../core/helpers.js'
-import type { BlockStyle, DropdownField, DropdownOption, Feature, ToolbarControl } from './feature.js'
+import { andThen, findList, toggleList } from '../engine/helpers.js'
+import type { BlockStyle, DropdownField, DropdownOption, Feature, ToolbarControl } from '../registry/feature.js'
 
 export type NumberedListStyle = 'decimal' | 'lower-alpha' | 'upper-alpha' | 'lower-roman' | 'upper-roman'
 export type BulletListStyle = 'disc' | 'circle' | 'square'

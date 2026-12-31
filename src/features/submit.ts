@@ -1,7 +1,7 @@
 import { Plugin, type Command } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { findList } from '../core/helpers.js'
-import type { Feature, Shortcut } from './feature.js'
+import { findList } from '../engine/helpers.js'
+import type { Feature, Shortcut } from '../registry/feature.js'
 
 export interface SubmitOptions {
   /** Called on the key (e.g. send the message). Return `false` to let the key do its normal job instead (a new line). */

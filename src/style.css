@@ -641,7 +641,7 @@ html.editor-fullscreen-page { overflow: hidden; }
 .editor-slash-item[aria-selected='true'] { background: var(--re-accent-soft); color: var(--re-accent-text); }
 .editor-slash-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--re-border-soft); border-radius: 6px; background: var(--re-bg); font-size: 1.1em; }
 
-/* Popups stay inside the window (core/popup.ts sets max-height): a long list scrolls inside; opened upward when there's more room above */
+/* Popups stay inside the window (engine/popup.ts sets max-height): a long list scrolls inside; opened upward when there's more room above */
 .editor-dropdown-menu, .editor-more-panel, .editor-toolbar.editor-menubar-panel, .editor-bubble:not([role='toolbar']) { overflow-x: hidden; overflow-y: auto; }
 .editor-dropdown-menu.editor-popup-up { top: auto; bottom: 100%; margin: 0 0 4px; }
 .editor-more-panel.editor-popup-up { top: auto; bottom: calc(100% + 4px); }
@@ -757,7 +757,7 @@ html.editor-fullscreen-page { overflow: hidden; }
 .editor-shortcuts-none { color: var(--re-text-muted); font-size: 13px; }
 .editor-shortcuts kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--re-border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--re-surface); font: 12px/1.5 var(--re-font-ui); color: var(--re-text); }
 
-/* Tooltips (core/tooltip.ts): name and shortcut of a control, on hover or keyboard focus */
+/* Tooltips (engine/tooltip.ts): name and shortcut of a control, on hover or keyboard focus */
 .editor-tooltip {
   position: fixed;
   z-index: 30;

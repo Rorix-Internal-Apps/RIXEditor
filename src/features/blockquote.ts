@@ -1,8 +1,8 @@
 import type { NodeType } from 'prosemirror-model'
 import type { Command } from 'prosemirror-state'
-import { findAround, unwrapBlocks, wrapBlocks } from '../core/helpers.js'
+import { findAround, unwrapBlocks, wrapBlocks } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Not in a quote: wrap the selected blocks in one (a list line: the whole list). In a quote: take them out of it. */
 const toggleQuote =

@@ -194,7 +194,7 @@ Yes: `toolbar: { remove: ['print'] }` leaves a few buttons out, `defaultToolbar`
 
 | Folder | What it is |
 |---|---|
-| `src/` | The editor: `core/` (engine), `features/` (one file per feature, with its tests) |
+| `src/` | The editor: `engine/` (runs the editor), `registry/` (the feature contract and lists), `features/` (one file per feature, with its tests), `presets/` |
 | `e2e/` | Browser tests (Chrome, Firefox, Safari, Android, iPhone) |
 | `demo/` | The live demo site |
 | `docs/` | The full guide |

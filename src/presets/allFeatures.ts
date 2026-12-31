@@ -1,5 +1,5 @@
-import type { Feature } from '../features/feature.js'
-import { featureList } from '../features/index.js'
+import type { Feature } from '../registry/feature.js'
+import { featureList } from '../registry/featureList.js'
 
 // See essentials.ts. The one preset that imports every feature (that is what it is for): only an app that imports
 // `allFeatures` downloads them.

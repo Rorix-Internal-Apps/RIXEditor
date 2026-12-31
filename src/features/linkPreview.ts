@@ -1,11 +1,11 @@
 import { DOMSerializer, Fragment, type DOMOutputSpec, type Node, type NodeType } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
-import { cleanSrc, pastingPlain } from '../core/helpers.js'
-import { contextToolbar } from '../core/toolbar.js'
+import { cleanSrc, pastingPlain } from '../engine/helpers.js'
+import { contextToolbar } from '../engine/toolbar.js'
 import * as icons from '../icons.js'
 import { cleanHref } from './link.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** What the app's server found on a page. Only `title` is needed; anything else may be left out. */
 export interface LinkPreviewData {

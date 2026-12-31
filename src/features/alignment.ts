@@ -1,6 +1,6 @@
-import { blockAttr, setBlockAttr } from '../core/helpers.js'
+import { blockAttr, setBlockAttr } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 const ALIGNMENTS = ['left', 'center', 'right', 'justify'] as const
 type Align = (typeof ALIGNMENTS)[number]

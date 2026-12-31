@@ -1,7 +1,7 @@
 import type { NodeType } from 'prosemirror-model'
 import { TextSelection, type Command } from 'prosemirror-state'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Insert a line at the cursor (splitting the paragraph if needed). Not inside code. */
 const insertLine =

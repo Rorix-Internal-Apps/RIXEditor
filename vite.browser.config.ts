@@ -13,7 +13,7 @@ export default defineConfig({
     // The chunk with every feature is "features" (Rollup would name it after one of its files, e.g. a feature)
     rollupOptions: {
       output: {
-        chunkFileNames: (chunk) => `chunks/${chunk.moduleIds.some((id) => id.replace(/\\/g, '/').endsWith('src/features/index.ts')) ? 'features' : '[name]'}-[hash].js`,
+        chunkFileNames: (chunk) => `chunks/${chunk.moduleIds.some((id) => id.replace(/\\/g, '/').endsWith('src/registry/featureList.ts')) ? 'features' : '[name]'}-[hash].js`,
         minify: true,
       },
     },

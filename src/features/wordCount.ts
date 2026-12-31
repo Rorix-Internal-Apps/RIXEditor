@@ -1,6 +1,6 @@
 import { Plugin } from 'prosemirror-state'
-import { footerPart, textStats } from '../core/helpers.js'
-import type { Feature } from './feature.js'
+import { footerPart, textStats } from '../engine/helpers.js'
+import type { Feature } from '../registry/feature.js'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 

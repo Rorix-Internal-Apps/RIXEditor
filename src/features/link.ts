@@ -1,12 +1,12 @@
 import type { Mark, MarkType } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
-import { Bubble } from '../core/bubble.js'
-import { ANCHOR_ID, cleanHref } from '../core/helpers.js'
+import { Bubble } from '../engine/bubble.js'
+import { ANCHOR_ID, cleanHref } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
-// The link address check (and bookmark names) live in core/helpers.ts: images use them too, without the link feature.
+// The link address check (and bookmark names) live in engine/helpers.ts: images use them too, without the link feature.
 export { ANCHOR_ID, cleanHref }
 
 export type NewTabMode = 'ask' | 'always' | 'never'

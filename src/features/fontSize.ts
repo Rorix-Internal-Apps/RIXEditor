@@ -1,6 +1,6 @@
 import type { EditorState } from 'prosemirror-state'
-import { markAttr, setMark } from '../core/helpers.js'
-import type { Feature } from './feature.js'
+import { markAttr, setMark } from '../engine/helpers.js'
+import type { Feature } from '../registry/feature.js'
 
 export const DEFAULT_FONT_SIZES = [12, 14, 16, 18, 24, 32]
 

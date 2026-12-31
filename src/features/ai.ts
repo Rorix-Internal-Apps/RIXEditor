@@ -2,12 +2,12 @@ import { DOMParser as SchemaParser, DOMSerializer, Slice, type Schema } from 'pr
 import { Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { closeHistory } from 'prosemirror-history'
-import { Bubble } from '../core/bubble.js'
-import { textHidden } from '../core/helpers.js'
-import { markdownToDOM } from '../core/markdown.js'
+import { Bubble } from '../engine/bubble.js'
+import { textHidden } from '../engine/helpers.js'
+import { markdownToDOM } from '../engine/markdown.js'
 import { readStyles } from '../content.js'
 import * as icons from '../icons.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 // The AI hook: a socket for the app's own AI. We ship no AI code, no vendor and no keys: the app gives an `endpoint`
 // (its server, any language) or a `run` function. The answer is cleaned through the schema like `setContent(html)`.

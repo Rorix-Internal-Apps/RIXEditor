@@ -1,7 +1,7 @@
 import type { EditorState } from 'prosemirror-state'
-import { blockAttr, setBlockAttr } from '../core/helpers.js'
+import { blockAttr, setBlockAttr } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export const DEFAULT_LINE_HEIGHTS = [1, 1.15, 1.5, 2]
 /** `readAll`: any line height the settings allow (this exact list, compared by identity). */

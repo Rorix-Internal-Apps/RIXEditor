@@ -1,6 +1,6 @@
 import { Plugin } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * Placeholder: grey hint text while the document is empty (one empty paragraph or heading). It's a decoration (CSS

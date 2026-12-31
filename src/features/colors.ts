@@ -1,8 +1,8 @@
 import type { MarkSpec } from 'prosemirror-model'
 import type { EditorState } from 'prosemirror-state'
-import { markAttr, setMark, toHex } from '../core/helpers.js'
+import { markAttr, setMark, toHex } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 export interface ColorOption {
   /** The colour's name: the tooltip and what screen readers say, e.g. 'Brand blue'. */
@@ -30,7 +30,7 @@ export const DEFAULT_HIGHLIGHT_COLORS: ColorOption[] = [
   c('Orange', '#ffcc80'), c('Purple', '#e1bee7'), c('Red', '#ffcdd2'), c('Grey', '#e0e0e0'),
 ]
 
-export { toHex } // core/helpers.ts (table cell colours use it too)
+export { toHex } // engine/helpers.ts (table cell colours use it too)
 
 /**
  * hsl() colours (another editor's palette) → '#rrggbb' before the browser reads them: browsers round them to rgb()

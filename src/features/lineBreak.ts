@@ -1,5 +1,5 @@
 import type { Command } from 'prosemirror-state'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Shift+Enter: a line break (`<br>`) in a paragraph or heading, without starting a new paragraph. */
 const insertBreak: Command = (state, dispatch) => {

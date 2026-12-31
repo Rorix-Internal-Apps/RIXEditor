@@ -2,8 +2,8 @@ import { InputRule, inputRules, undoInputRule, wrappingInputRule } from 'prosemi
 import type { Attrs, MarkType, NodeType, Schema } from 'prosemirror-model'
 import { Plugin, type Command, type EditorState, type TextSelection } from 'prosemirror-state'
 import { canJoin, findWrapping } from 'prosemirror-transform'
-import { keepStyles } from '../core/helpers.js'
-import type { Feature, Shortcut } from './feature.js'
+import { keepStyles } from '../engine/helpers.js'
+import type { Feature, Shortcut } from '../registry/feature.js'
 
 // Rules never fire in code blocks (inputrules' default) nor in inline code.
 const options = { inCodeMark: false }

@@ -1,4 +1,4 @@
-import type { Feature } from '../features/feature.js'
+import type { Feature } from '../registry/feature.js'
 import { essentials } from './essentials.js'
 import { textColor, highlight } from '../features/colors.js'
 import { alignment } from '../features/alignment.js'

@@ -1,7 +1,7 @@
 import { Plugin, type Command, type EditorState, type Selection } from 'prosemirror-state'
 import type { Schema } from 'prosemirror-model'
 import { DEFAULT_TOOLBAR } from '../config.js'
-import type { ActiveFeature, ContextToolbar, DropdownField, ToolbarButton, ToolbarControl, ToolbarDropdown } from '../features/feature.js'
+import type { ActiveFeature, ContextToolbar, DropdownField, ToolbarButton, ToolbarControl, ToolbarDropdown } from '../registry/feature.js'
 import { Bubble } from './bubble.js'
 import { textHidden } from './helpers.js'
 import { closeOnScroll, fitPopup, unfitPopup } from './popup.js'

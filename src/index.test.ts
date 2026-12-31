@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
 import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout, hit testing)
-import { fitPopup } from './core/popup.js'
+import { fitPopup } from './engine/popup.js'
 import { readFileSync } from 'node:fs'
 import { Node as ProseMirrorNode } from 'prosemirror-model'
-import { featureList } from './features/index.js'
+import { featureList } from './registry/featureList.js'
 import { allFeaturesOn } from './config.js'
-import { createSchema } from './core/schema.js'
+import { createSchema } from './engine/schema.js'
 import { contentToDoc, docToHTML } from './content.js'
 
 /** Wrap a document in our saved format. */

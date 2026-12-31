@@ -81,7 +81,7 @@ export interface ToolbarDropdown {
 
 /**
  * A small toolbar above part of the document while the cursor is in it (e.g. table tools). Alt+F10 moves focus into it.
- * A feature adds it to its `plugins` with `contextToolbar(spec)` (core/toolbar.ts), so apps without such a feature don't ship it.
+ * A feature adds it to its `plugins` with `contextToolbar(spec)` (engine/toolbar.ts), so apps without such a feature don't ship it.
  */
 export interface ContextToolbar {
   /** aria-label of the bar, e.g. 'Table'. */

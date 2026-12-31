@@ -3,12 +3,12 @@ import type { Content, DocJSON } from './index.js'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
-import { createSchema } from './core/schema.js'
+import { createSchema } from './engine/schema.js'
 import { resolveFeatures, type Features } from './config.js'
-import { featureList } from './features/index.js'
+import { featureList } from './registry/featureList.js'
 import { contentToDoc, docToHTML } from './content.js'
-import { toolbarControls } from './core/toolbar.js'
-import type { Feature } from './features/feature.js'
+import { toolbarControls } from './engine/toolbar.js'
+import type { Feature } from './registry/feature.js'
 
 // jsdom has no layout: give ranges empty boxes so ProseMirror can "scroll to the cursor" in editors on the page.
 if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {

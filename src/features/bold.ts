@@ -1,7 +1,7 @@
 import { toggleMark } from 'prosemirror-commands'
-import { markButton } from '../core/helpers.js'
+import { markButton } from '../engine/helpers.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 /** Bold: `<strong>` (also reads `<b>`), Ctrl/Cmd+B. On by default. */
 export const bold: Feature = {

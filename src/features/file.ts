@@ -1,11 +1,11 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state'
 import type { DecorationSet, EditorView, NodeView } from 'prosemirror-view'
-import { Bubble } from '../core/bubble.js'
-import { cleanSrc } from '../core/helpers.js'
-import { addFiles, startUpload, uploadMessage, uploadPlugin, type UploadAdapter } from '../core/upload.js'
+import { Bubble } from '../engine/bubble.js'
+import { cleanSrc } from '../engine/helpers.js'
+import { addFiles, startUpload, uploadMessage, uploadPlugin, type UploadAdapter } from '../engine/upload.js'
 import * as icons from '../icons.js'
-import type { Feature, ToolbarControl } from './feature.js'
+import type { Feature, ToolbarControl } from '../registry/feature.js'
 
 /** An attached file, as saved: `{ url, name, size, type }` (size in bytes, null when unknown; type = MIME type or ''). */
 export interface FileInfo {

@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type Command, type EditorState, type Transaction } f
 import type { EditorView } from 'prosemirror-view'
 import { contentToDoc, docToDOM } from '../content.js'
 import * as icons from '../icons.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
 const key = new PluginKey<boolean>('sourceView')
 

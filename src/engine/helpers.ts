@@ -4,7 +4,7 @@ import { NodeSelection, Plugin, Selection, TextSelection, type Command, type Edi
 import type { EditorView } from 'prosemirror-view'
 import { liftListItem, wrapInList } from 'prosemirror-schema-list'
 import { findWrapping, liftTarget } from 'prosemirror-transform'
-import type { ToolbarButton } from '../features/feature.js'
+import type { ToolbarButton } from '../registry/feature.js'
 
 // Small helpers shared by features.
 

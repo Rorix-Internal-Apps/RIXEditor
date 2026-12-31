@@ -1,7 +1,7 @@
 import { Fragment, Slice, type Node } from 'prosemirror-model'
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state'
-import { footerPart, textStats } from '../core/helpers.js'
-import type { Feature } from './feature.js'
+import { footerPart, textStats } from '../engine/helpers.js'
+import type { Feature } from '../registry/feature.js'
 
 type Stats = { words: number; characters: number }
 

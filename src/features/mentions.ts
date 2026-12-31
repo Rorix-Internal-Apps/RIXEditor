@@ -1,10 +1,10 @@
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
 import { Fragment, type Node, type NodeSpec, type NodeType } from 'prosemirror-model'
 import type { EditorView, NodeView } from 'prosemirror-view'
-import { Bubble } from '../core/bubble.js'
+import { Bubble } from '../engine/bubble.js'
 import type { Content } from '../content.js'
-import { cleanSrc } from '../core/helpers.js'
-import type { Feature, Shortcut } from './feature.js'
+import { cleanSrc } from '../engine/helpers.js'
+import type { Feature, Shortcut } from '../registry/feature.js'
 
 /** A suggestion from the app's `search`. Extra fields are allowed and ignored. */
 export interface MentionItem {

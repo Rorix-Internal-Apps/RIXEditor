@@ -1,9 +1,9 @@
 import type { Features } from './config.js'
 import { createEditorWith, contentToDOMWith, contentToHTMLWith, htmlToContentWith, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
 import type { Content } from './content.js'
-import { coreFeatures } from './features/coreFeatures.js'
-import type { Feature } from './features/feature.js'
-import { FEATURE_ORDER } from './features/order.js'
+import { coreFeatures } from './registry/coreFeatures.js'
+import type { Feature } from './registry/feature.js'
+import { FEATURE_ORDER } from './registry/featureOrder.js'
 
 // @rorix/rixeditor/core: the same editor with only the core features (paragraph, headings, bold, italic, lists,
 // line break, undo/redo). Add other features with `use`, imported from @rorix/rixeditor/features:
@@ -18,7 +18,7 @@ export type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.j
 export type { AIConfig, AIAction, AIRequest, AIAnswer, AIRun, AIEvent, AIMessages, AIFormat } from './features/ai.js'
 export type { CustomButton, Editor, LoadOptions, Repaired, ShowOptions } from './editor.js'
 /** A feature from @rorix/rixeditor/features, for `use`. */
-export type { Feature } from './features/feature.js'
+export type { Feature } from './registry/feature.js'
 
 export interface CoreEditorOptions extends EditorOptions {
   /**

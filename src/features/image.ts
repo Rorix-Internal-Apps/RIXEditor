@@ -1,16 +1,16 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import type { DecorationSet, EditorView, NodeView } from 'prosemirror-view'
-import { formPlugin, openForm } from '../core/bubble.js'
-import { canInsertBlock, cleanHref, cleanSrc, insertBlockNode } from '../core/helpers.js'
-import { addFiles, startUpload, uploadPlugin, type UploadAdapter } from '../core/upload.js'
-import { boxAt, boxAttrs, boxControls, boxStyle, isWidth, MediaBox, readBox, setBox } from '../core/media.js'
-import { contextToolbar } from '../core/toolbar.js'
+import { formPlugin, openForm } from '../engine/bubble.js'
+import { canInsertBlock, cleanHref, cleanSrc, insertBlockNode } from '../engine/helpers.js'
+import { addFiles, startUpload, uploadPlugin, type UploadAdapter } from '../engine/upload.js'
+import { boxAt, boxAttrs, boxControls, boxStyle, isWidth, MediaBox, readBox, setBox } from '../engine/media.js'
+import { contextToolbar } from '../engine/toolbar.js'
 import * as icons from '../icons.js'
 import { serializing } from '../content.js'
-import type { Feature } from './feature.js'
+import type { Feature } from '../registry/feature.js'
 
-// The upload function and its progress box are shared with the file feature (core/upload.ts).
+// The upload function and its progress box are shared with the file feature (engine/upload.ts).
 export type { UploadAdapter }
 
 export interface ImageSettings {
@@ -23,7 +23,7 @@ export interface ImageSettings {
 /** File types that can be uploaded (pictures browsers show everywhere; no SVG, which can hold scripts). */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
-// The image address check lives in core/helpers.ts (mentions use it for avatars too).
+// The image address check lives in engine/helpers.ts (mentions use it for avatars too).
 export { cleanSrc }
 
 /**
@@ -92,7 +92,7 @@ export const insertImage =
     return true
   }
 
-// Uploads: a box (name + progress bar) stands where the image will go, then becomes the image (core/upload.ts).
+// Uploads: a box (name + progress bar) stands where the image will go, then becomes the image (engine/upload.ts).
 // Pictures pasted, dropped or picked come here when there's an upload function; other files go to the file feature.
 
 const uploadKey = new PluginKey<DecorationSet>('imageUpload')
@@ -320,7 +320,7 @@ const otherSitePictures = new Plugin({
   },
 })
 
-/** The floating toolbar above the image while the cursor is in it (core/toolbar.ts draws it). */
+/** The floating toolbar above the image while the cursor is in it (engine/toolbar.ts draws it). */
 const floatingToolbar = (sizes: number[]) =>
   contextToolbar({
     label: 'Image',

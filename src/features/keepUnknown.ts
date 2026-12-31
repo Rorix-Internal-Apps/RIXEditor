@@ -1,8 +1,8 @@
 import { DOMSerializer, type DOMOutputSpec, type MarkSpec, type Node as ProseMirrorNode, type NodeSpec, type ParseRule, type Schema, type TagParseRule } from 'prosemirror-model'
 import { Plugin } from 'prosemirror-state'
 import type { EditorView, NodeView } from 'prosemirror-view'
-import { cleanHref, cleanSrc } from '../core/helpers.js'
-import type { Feature } from './feature.js'
+import { cleanHref, cleanSrc } from '../engine/helpers.js'
+import type { Feature } from '../registry/feature.js'
 
 /**
  * keepUnknown (on by default): HTML no feature understands is kept instead of dropped, so old posts from another editor
