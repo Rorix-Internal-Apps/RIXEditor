@@ -120,6 +120,9 @@ createEditor(el, {
 ```
 
 - The editor, its methods, the options and the saved JSON are the same both ways; only the import and `use` differ.
+- **One rule:** import everything from the path your `createEditor` comes from. `contentToHTML`, `contentToDOM`,
+  `htmlToContent` and `repairContent` are in both; your code editor lists both, so pick the one that matches. With
+  `/core`, pass them the same `use` as your editor (keep the list in one place: `const use = [table, image]`).
 - The order of `use` doesn't matter. A feature named in `features` but not in `use` throws
   `"table" is not loaded: import { table } from '@rorix/rixeditor/features' and add it to use`.
 - Feature names in `/features` are the same as the `features` keys (`textColor`, `codeBlock`, `dragHandle`…).

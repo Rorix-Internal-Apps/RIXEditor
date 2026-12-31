@@ -100,6 +100,17 @@ import { table, image, link } from '@rorix/rixeditor/features'
 createEditor(el, { use: [table, image, link] })
 ```
 
+**One rule:** import everything from the path your `createEditor` comes from. With `/core`, keep your `use` list in one place and pass it to the functions that read saved content too:
+
+```js
+import { createEditor, contentToDOM } from '@rorix/rixeditor/core'
+import { table, image, link } from '@rorix/rixeditor/features'
+
+const use = [table, image, link]
+createEditor(el, { use })
+messageBox.replaceChildren(contentToDOM(saved, { use })) // showing a saved post
+```
+
 Ready-made groups: `essentials` (comments, notes), `standard` (articles, documents) and `allFeatures`, e.g. `use: [standard, image]`.
 
 What your app downloads (minified, gzip, ProseMirror included):

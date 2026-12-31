@@ -28,10 +28,14 @@ export { mentionsOf } from './features/mentions.js'
 export type { ReadRule, ReadStep } from './features/readRules.js'
 
 /**
- * Saved JSON â†’ clean HTML, without creating an editor (e.g. for a read-only page or a list of notes).
- * Gives the same HTML as `editor.getHTML()`. Throws on invalid JSON, like `setContent`. An HTML string is cleaned
- * like `setContent(html)`; `{ format: 'markdown' }` reads Markdown the same way (`mentions` too, as `setContent`).
- * `features` leaves out what the editor has off (`{ heading: false }`: `# Title` stays text). Browser only (needs `document`).
+ * Saved content → an HTML string, without an editor (a read-only page, a list of notes).
+ * Full import: reads every feature. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
+ *
+ * Same HTML as `editor.getHTML()`. Reads saved JSON (throws if invalid, like `setContent`), an HTML string (cleaned
+ * like `setContent(html)`) or Markdown (`{ format: 'markdown' }`, `mentions` too). `features` leaves out what your
+ * editor has off (`{ heading: false }`). On a server, pass `{ document }`.
+ * @example
+ * const html = contentToHTML(saved)
  */
 export function contentToHTML(content: Content | string, { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
   const read = reading(features)
@@ -39,11 +43,13 @@ export function contentToHTML(content: Content | string, { features, document: p
 }
 
 /**
- * Saved JSON â†’ its HTML elements, built with DOM calls (no HTML string, no innerHTML), e.g. for a chat message on a
- * page with a strict CSP: `messageBox.replaceChildren(contentToDOM(saved))`. Put `editor-content` on that box for the
- * editor's look. Same elements as `contentToHTML`. Throws on invalid JSON; an HTML string is cleaned like
- * `setContent(html)`; `{ format: 'markdown' }` reads a Markdown message, cleaned the same way (`mentions` too).
- * `features` leaves out what the editor has off (`{ heading: false }`). Browser only.
+ * Saved content → DOM elements, without an editor (a chat message, a read-only page). No HTML string and no
+ * innerHTML, so it works with a strict CSP.
+ * Full import: reads every feature. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
+ *
+ * Same elements and inputs as `contentToHTML`. Add the class `editor-content` to the box for the editor's look.
+ * @example
+ * messageBox.replaceChildren(contentToDOM(saved))
  */
 export function contentToDOM(content: Content | string, { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
   const read = reading(features)
@@ -51,23 +57,36 @@ export function contentToDOM(content: Content | string, { features, document: pa
 }
 
 /**
- * HTML â†’ saved JSON without an editor, cleaned like `setContent(html)` (e.g. to move old HTML posts to JSON). Pass
- * your editor's `features`: only what they support is kept, so the JSON loads in that editor. Browser only.
+ * HTML → saved JSON, without an editor (e.g. to move old HTML posts to JSON).
+ * Full import. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
+ *
+ * Cleaned like `setContent(html)`. Pass your editor's `features`: only what they support is kept, so the JSON
+ * loads in that editor. Browser only.
+ * @example
+ * const saved = htmlToContent(oldHTML, { features })
  */
 export const htmlToContent = (html: string, { features }: { features?: EditorOptions['features'] } = {}): Content =>
   htmlToContentWith(html, features, featureList)
 
 /**
- * Saved JSON that doesn't load any more (e.g. a feature you turned off, a bad link) â†’ what can be kept, as content
- * that loads in an editor with these `features`, plus the names of what was dropped. Loading still fails by default
- * (`setContent` throws): call this when it does, e.g. `const { content, dropped } = repairContent(saved, { features })`.
- * Unknown parts are removed, their text kept; the rest is cleaned like `setContent(html)`. Browser only.
+ * Saved JSON that no longer loads → content that does, plus the names of what was dropped.
+ * Full import. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
+ *
+ * For when `setContent` throws (e.g. a feature you turned off, a bad link). Unknown parts are removed, their text
+ * kept; the rest is cleaned like `setContent(html)`. Browser only.
+ * @example
+ * const { content, dropped } = repairContent(saved, { features })
  */
 export const repairContent = (content: Content, { features }: { features?: EditorOptions['features'] } = {}): Repaired =>
   repairContentWith(content, features, featureList)
 
 
-/** Creates an editor in `element` (its box sets the editor's size). */
+/**
+ * Creates an editor in `element`; the element's box sets its size.
+ * Full import: includes every feature, turned on and off with `features`. Smaller download: `@rorix/rixeditor/core`.
+ * @example
+ * const editor = createEditor(el, { features: { table: true } })
+ */
 export function createEditor(element: HTMLElement, options: EditorOptions = {}): Editor {
   return createEditorWith(element, options, featureList)
 }
