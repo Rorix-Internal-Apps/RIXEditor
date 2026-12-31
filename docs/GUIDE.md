@@ -363,10 +363,40 @@ createEditor(el, {
 A feature set to `false` is removed completely: its button, its shortcut, and from the content.
 Pasted or loaded HTML loses it (its text is kept); saved JSON that uses it is rejected.
 
-**Your own toolbar order:** pass a list instead of `true`. `'|'` draws a separator.
-```js
-toolbar: ['bold', 'italic', '|', 'heading', '|', 'undo', 'redo']
-```
+**Your own toolbar:** three ways, from the smallest change to full control.
+
+1. **Leave a few buttons out** of the default toolbar: `remove`. Every other button keeps its place.
+   ```js
+   toolbar: { remove: ['print', 'fullscreen'] }
+   ```
+2. **Move buttons**: use `defaultToolbar` (the default order, read-only). A button listed twice shows once, at its
+   first place, so "my buttons first, then all the others" is one line:
+   ```js
+   import { createEditor, defaultToolbar } from '@rorix/rixeditor'   // also in /core
+
+   createEditor(el, { toolbar: ['heading', '|', 'bold', 'italic', '|', 'undo', 'redo', '|', ...defaultToolbar] })
+   ```
+   Anywhere else (the middle, the end): change a copy with plain JavaScript.
+   ```js
+   const items = defaultToolbar.filter((name) => name !== 'link')
+   items.splice(items.indexOf('bold'), 0, 'link')                    // link just before bold
+   createEditor(el, { toolbar: items })
+
+   createEditor(el, { toolbar: [...defaultToolbar.filter((name) => name !== 'heading'), '|', 'heading'] })   // heading last
+   ```
+3. **Exactly these buttons**, in this order: a list. `'|'` draws a separator.
+   ```js
+   toolbar: ['bold', 'italic', '|', 'heading', '|', 'undo', 'redo']
+   ```
+
+- Buttons of features that are off are skipped (so a copy of `defaultToolbar` works with any setup); a name that is
+  no toolbar button at all, e.g. a typo, throws.
+- Separators are cleaned up: never two in a row, never at the start or end.
+- `remove` also works with your own list: `toolbar: { items: [...], remove: ['italic'] }`.
+- Moving next to a button: that button must still be in the list. `indexOf` gives -1 for a name you filtered out,
+  and `splice` then puts the new button near the end.
+- With TypeScript, button names autocomplete and a typo is an error before the code runs (`ToolbarItem`).
+- A button left out still works by its shortcut. To remove a feature completely, set it to `false` in `features`.
 **Narrow screens:** the toolbar is one row; buttons that don't fit go into a **More** (⋮) menu at its end.
 To wrap them onto more rows instead: `toolbar: { wrap: true }` (with your own list: `toolbar: { items: [...], wrap: true }`).
 It wraps only while the toolbar is at least 600 px wide: on a phone, rows of buttons would push the text off the screen,

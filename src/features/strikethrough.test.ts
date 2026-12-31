@@ -17,7 +17,9 @@ describe('strikethrough (opt-in)', () => {
     ctrlShiftX(el)
     expect(editor.getHTML()).toBe('<p>a</p>')
     expect(() => editor.setContent(s)).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['strikethrough'] })).toThrow(/strikethrough/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['strikethrough', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="strikethrough"]')).toBeNull()
   })
 
   it('when on: button after Underline (or Italic), Ctrl+Shift+X and the button toggle it, active state shows', () => {

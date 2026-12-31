@@ -188,7 +188,7 @@ Yes: importing the package on the server is safe; create the editor in the brows
 Yes: `frame: false` lets the editor sit inside your own box, next to your own buttons; `toolbar: { position: 'bottom' }` puts formatting under the text; your own buttons (Send, emoji, attach) can go in the toolbar too, with `end: true` for Send at the right end. See [Chat box layouts](./docs/GUIDE.md#chat-box-layouts) and the demo.
 
 **Can I change the toolbar?**
-Yes: `toolbar: ['bold', 'italic', '|', 'link']` in your order, `toolbar: false` for none. See [configuration](./docs/GUIDE.md#configuration).
+Yes: `toolbar: { remove: ['print'] }` leaves a few buttons out, `defaultToolbar` is the default order to move buttons in, `toolbar: ['bold', 'italic', '|', 'link']` gives exactly your buttons, `toolbar: false` none. See [configuration](./docs/GUIDE.md#configuration).
 
 ## Repository layout
 

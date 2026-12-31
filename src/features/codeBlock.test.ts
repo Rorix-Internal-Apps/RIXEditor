@@ -13,7 +13,9 @@ describe('code block (opt-in)', () => {
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>let a</p>')
     expect(() => editor.setContent(code('a'))).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['codeBlock'] })).toThrow(/codeBlock/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['codeBlock', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="codeBlock"]')).toBeNull()
   })
 
   it('when on: a dropdown with Normal text, Plain text and the languages; picking one sets / changes the language', () => {

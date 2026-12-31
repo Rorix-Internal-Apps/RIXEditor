@@ -15,7 +15,9 @@ describe('superscript (opt-in)', () => {
     ctrl(el, '.')
     expect(editor.getHTML()).toBe('<p>x2</p>')
     expect(() => editor.setContent(sup)).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['superscript'] })).toThrow(/superscript/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['superscript', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="superscript"]')).toBeNull()
   })
 
   it('when on: button after Italic (and after Underline/Strikethrough when on), Ctrl+. and the button toggle it', () => {

@@ -265,8 +265,20 @@ export type ToolbarItem =
   | 'sourceView'
   | '|'
 
-/** The standard toolbar. Buttons of features that are off are left out automatically. */
-export const DEFAULT_TOOLBAR: ToolbarItem[] = [
+/**
+ * The default toolbar, in order (`'|'` = separator); every toolbar button name is in it. Buttons of features that are
+ * off are left out automatically, so a changed copy works with any setup. Read-only: change a copy.
+ * - Leave a few out: `toolbar: { remove: ['print'] }` (no copy needed).
+ * - Your buttons first, then all the others: `toolbar: ['undo', 'redo', '|', ...defaultToolbar]` (a button listed twice
+ *   shows once, at its first place).
+ * - Move buttons anywhere else: a copy without them, then put them where you want (next to a button still in the list).
+ * - Exactly your buttons: `toolbar: ['bold', 'italic', 'link']`.
+ * @example
+ * const items = defaultToolbar.filter((name) => name !== 'link')
+ * items.splice(items.indexOf('bold'), 0, 'link') // link just before bold
+ * createEditor(el, { toolbar: items })
+ */
+export const DEFAULT_TOOLBAR: readonly ToolbarItem[] = /*#__PURE__*/ Object.freeze<ToolbarItem[]>([
   'ai',
   '|',
   'heading',
@@ -328,7 +340,7 @@ export const DEFAULT_TOOLBAR: ToolbarItem[] = [
   'sourceView',
   'fullscreen',
   'shortcutHelp',
-]
+])
 
 /**
  * The features that are on, with their settings, in `FEATURE_ORDER`. `available` = the feature code loaded (every feature, or

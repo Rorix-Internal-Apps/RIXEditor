@@ -42,13 +42,16 @@ export interface EditorOptions {
   features?: Features
   /**
    * The toolbar. `true` (default) = standard layout. `false` = no toolbar (keyboard shortcuts still work).
-   * A list = your own buttons in your own order, '|' for a separator: `['bold', 'italic', '|', 'undo', 'redo']`.
-   * An object = `{ items?, wrap?, position? }`: buttons that don't fit on one row go into a "More" (⋮) menu; `wrap: true`
+   * A list = your own buttons in your own order, '|' for a separator: `['bold', 'italic', '|', 'undo', 'redo']`;
+   * buttons of features that are off are skipped; a button listed twice shows once, at its first place. To change a few
+   * places, start from `defaultToolbar`: `['undo', 'redo', '|', ...defaultToolbar]` = those first, then all the others.
+   * An object = `{ items?, remove?, wrap?, position? }`: `remove: ['print']` leaves those buttons out of the default
+   * toolbar (or of `items`). Buttons that don't fit on one row go into a "More" (⋮) menu; `wrap: true`
    * wraps them onto more rows instead while the toolbar is at least 600px wide (narrower, e.g. on phones, it stays one
    * row). `position: 'bottom'` puts the toolbar under the text (e.g. a chat box); its menus then open upward.
    * The app's own buttons go in the list as objects (`CustomButton`), e.g. a Send button with `end: true`.
    */
-  toolbar?: boolean | (ToolbarItem | CustomButton)[] | { items?: (ToolbarItem | CustomButton)[]; wrap?: boolean; position?: 'top' | 'bottom' }
+  toolbar?: boolean | readonly (ToolbarItem | CustomButton)[] | { items?: readonly (ToolbarItem | CustomButton)[]; remove?: readonly ToolbarItem[]; wrap?: boolean; position?: 'top' | 'bottom' }
   /**
    * `false` = no frame: the editor draws no border, corners, background or focus ring of its own, so it sits inside
    * the app's own box (e.g. a chat box with the app's buttons under the text). The app's box shows focus
@@ -220,9 +223,12 @@ export function repairContentWith(content: Content, features: Features | undefin
   }
 }
 
+/** Array.isArray that also narrows read-only lists (`toolbar: defaultToolbar`). */
+const isList = Array.isArray as (value: unknown) => value is readonly unknown[]
+
 /** Plugins from the enabled features (e.g. history), their shortcuts, normal typing keys, and the toolbar. */
 function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: NonNullable<EditorOptions['toolbar']>, plainText: boolean, files: Set<FilesListener>, doc: Document, editor: () => Editor | undefined): Plugin[] {
-  const bar = toolbarOption === true ? {} : Array.isArray(toolbarOption) ? { items: toolbarOption } : toolbarOption
+  const bar = toolbarOption === true ? {} : isList(toolbarOption) ? { items: toolbarOption } : toolbarOption
   if (bar && bar.position !== undefined && bar.position !== 'top' && bar.position !== 'bottom')
     throw new Error(`toolbar position must be 'top' or 'bottom', got ${String(bar.position)}`)
   const controls = toolbarControls(schema, active)
@@ -240,7 +246,7 @@ function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: N
     ...active.flatMap(({ feature, settings }) => feature.plugins?.(schema, settings, controls) ?? []),
     keymap(keys),
     keymap(baseKeymap),
-    ...(bar === false ? [] : [toolbar(controls, items, bar.wrap, bar.position === 'bottom')]),
+    ...(bar === false ? [] : [toolbar(controls, items, bar.wrap, bar.position === 'bottom', bar.remove)]),
   ]
 }
 
@@ -437,7 +443,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
   }
   // The app's own toolbar buttons: checked again now that they can get the editor (only then: a big document counts again)
   const bar = options.toolbar
-  const items = Array.isArray(bar) ? bar : bar && typeof bar === 'object' ? bar.items : undefined
+  const items = isList(bar) ? bar : bar && typeof bar === 'object' ? bar.items : undefined
   if (items?.some((item) => typeof item !== 'string')) view.updateState(view.state)
   return api
 }

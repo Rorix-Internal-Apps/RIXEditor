@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createEditor, contentToDOM, contentToHTML, htmlToContent, repairContent } from './core-entry.js'
+import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, repairContent } from './core-entry.js'
 import * as optional from './features-entry.js'
-import { createEditor as createFullEditor } from './index.js'
+import { createEditor as createFullEditor, defaultToolbar as fullDefaultToolbar } from './index.js'
 import { featureList } from './features/index.js'
 import { coreFeatures } from './features/coreFeatures.js'
 import { FEATURE_ORDER } from './features/order.js'
@@ -25,6 +25,18 @@ describe('@rorix/rixeditor/core (core features + use)', () => {
     createFullEditor(full)
     expect(labels(el)).toEqual(labels(full))
     expect(labels(el)).toContain('Bold (Ctrl/Cmd+B)')
+  })
+
+  it('defaultToolbar is the same list in both imports; with /core a copy or remove skips what is not loaded', () => {
+    expect(defaultToolbar).toBe(fullDefaultToolbar)
+    const el = document.createElement('div')
+    createEditor(el, { use: [optional.table], toolbar: defaultToolbar.filter((n) => n !== 'heading') }) // most of it is not loaded: skipped
+    expect(labels(el)).not.toContain('Heading')
+    expect(el.querySelector('[data-command="insertTable"]')).not.toBeNull()
+    const less = document.createElement('div')
+    createEditor(less, { toolbar: { remove: ['undo', 'redo'] } })
+    expect(less.querySelector('[data-command="undo"]')).toBeNull()
+    expect(less.querySelector('[data-command="bold"]')).not.toBeNull()
   })
 
   it('a feature named in features but not in use throws a clear "not loaded" error; an unknown name stays "Unknown feature"', () => {

@@ -16,7 +16,9 @@ describe('callout (opt-in)', () => {
     expect(labels(el)).not.toContain('Callout')
     expect(editor.getHTML()).toBe('<p>a</p>')
     expect(() => editor.setContent(box('info'))).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['callout'] })).toThrow(/callout/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['callout', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="callout"]')).toBeNull()
   })
 
   it('the dropdown wraps the line in a callout of the chosen kind, switches the kind, and removes it', () => {

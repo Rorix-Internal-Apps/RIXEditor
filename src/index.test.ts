@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createEditor, contentToDOM, contentToHTML, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
+import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
 import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout, hit testing)
 import { fitPopup } from './core/popup.js'
 import { readFileSync } from 'node:fs'
@@ -684,13 +684,61 @@ describe('configuration', () => {
     expect(editor.getContent()).toEqual(v(doc))
   })
 
-  it('every feature with a button off: no empty toolbar (the text keeps its box); a list naming an off button still throws', () => {
+  it('every feature with a button off: no empty toolbar (the text keeps its box), also with a list naming an off button', () => {
     const off = { heading: false, bold: false, italic: false, lists: false, history: false } as const
     const el = document.createElement('div')
     createEditor(el, { features: off, content: '<p>a</p>' })
     expect(el.querySelector('.editor-toolbar')).toBeNull()
     expect(el.querySelector('.ProseMirror.editor-content')).not.toBeNull()
-    expect(() => createEditor(document.createElement('div'), { features: off, toolbar: ['bold'] })).toThrow(/bold/)
+    const listed = document.createElement('div')
+    createEditor(listed, { features: off, toolbar: ['bold'] })
+    expect(listed.querySelector('.editor-toolbar')).toBeNull()
+  })
+
+  // What the toolbar shows: aria-label for buttons, class for the rest (separators, dropdowns), in order
+  const barOf = (el: Element) => [...el.querySelector('.editor-toolbar')!.children].map((c) => c.getAttribute('data-command') ?? c.className)
+
+  it('toolbar: a name that is no button at all (a typo) throws; a button whose feature is off is skipped', () => {
+    expect(() => createEditor(document.createElement('div'), { toolbar: ['bolt' as ToolbarItem] })).toThrow('Toolbar item "bolt" is unknown')
+    const el = document.createElement('div')
+    createEditor(el, { toolbar: ['bold', 'insertTable', '|', 'italic'] }) // table is off
+    expect(barOf(el)).toEqual(['bold', 'editor-separator', 'italic'])
+  })
+
+  it('toolbar: { remove } leaves buttons out of the default toolbar (or of items); separators stay clean', () => {
+    const el = document.createElement('div')
+    createEditor(el, { toolbar: { remove: ['undo', 'redo'] } })
+    expect(barOf(el)).toEqual(['heading', 'editor-separator', 'bold', 'italic', 'editor-separator', 'bulletList', 'numberedList'])
+    const two = document.createElement('div')
+    createEditor(two, { toolbar: { items: ['bold', 'italic', '|', 'undo', 'redo'], remove: ['italic', 'undo', 'redo'] } })
+    expect(barOf(two)).toEqual(['bold']) // no trailing separator
+    const wrap = document.createElement('div')
+    createEditor(wrap, { toolbar: { remove: ['heading'], wrap: true } })
+    expect(barOf(wrap)[0]).toBe('bold') // no leading separator
+    expect(() => createEditor(document.createElement('div'), { toolbar: { remove: ['prnt' as ToolbarItem] } })).toThrow('toolbar remove: "prnt" is not a toolbar button')
+    expect(() => createEditor(document.createElement('div'), { toolbar: { remove: 'print' as never } })).toThrow(/list of button names/)
+    expect(() => createEditor(document.createElement('div'), { toolbar: { remove: ['print'] } })).not.toThrow() // off feature: fine
+  })
+
+  it('toolbar: a name listed twice is drawn once, at its first place, so [...mine, ...defaultToolbar] keeps the rest', () => {
+    const el = document.createElement('div')
+    const mine: ToolbarItem[] = ['heading', '|', 'bold', 'italic', 'underline', '|', 'undo', 'redo']
+    createEditor(el, { features: { underline: true, link: true }, toolbar: [...mine, '|', ...defaultToolbar] })
+    expect(barOf(el)).toEqual(['heading', 'editor-separator', 'bold', 'italic', 'underline', 'editor-separator', 'undo', 'redo', 'editor-separator', 'link', 'editor-separator', 'bulletList', 'numberedList'])
+  })
+
+  it('defaultToolbar: the default order, read-only; a changed copy works whatever is off', () => {
+    expect(Object.isFrozen(defaultToolbar)).toBe(true)
+    const el = document.createElement('div')
+    createEditor(el, { features: { link: true, underline: true } })
+    const shown = barOf(el).filter((n) => n !== 'editor-separator')
+    expect(shown).toEqual(defaultToolbar.filter((n) => shown.includes(n))) // drawn in defaultToolbar's order
+    // Start: undo / redo first. Middle: link just after bold. End: heading last.
+    const items = defaultToolbar.filter((n) => !['undo', 'redo', 'link', 'heading'].includes(n))
+    items.splice(items.indexOf('bold') + 1, 0, 'link')
+    const moved = document.createElement('div')
+    createEditor(moved, { features: { link: true, underline: true }, toolbar: ['undo', 'redo', '|', ...items, '|', 'heading'] })
+    expect(barOf(moved)).toEqual(['undo', 'redo', 'editor-separator', 'bold', 'link', 'italic', 'underline', 'editor-separator', 'bulletList', 'numberedList', 'editor-separator', 'heading'])
   })
 
   it('toolbar: [...] sets the buttons and their order; left-out buttons still work by shortcut', () => {
@@ -756,10 +804,10 @@ describe('configuration', () => {
     }
   })
 
-  it('toolbar item for a turned-off feature is an error', () => {
-    const create = (toolbar: ToolbarItem[]) => () => createEditor(document.createElement('div'), { features: { lists: false }, toolbar })
-    expect(create(['bulletList'])).toThrow(/bulletList/)
-    expect(create(['bold', 'link' as 'bold'])).toThrow(/link/)
+  it('toolbar item for a turned-off feature is skipped, as in the default toolbar', () => {
+    const el = document.createElement('div')
+    createEditor(el, { features: { lists: false }, toolbar: ['bulletList', 'bold', 'link'] }) // lists off, link not turned on
+    expect(barOf(el)).toEqual(['bold'])
   })
 
   it('rejects an invalid config', () => {

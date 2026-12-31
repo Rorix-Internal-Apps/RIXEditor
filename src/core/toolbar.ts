@@ -489,16 +489,22 @@ function drawDropdown(doc: Document, control: ToolbarDropdown, run: Run, apply: 
 
 /**
  * Draws the toolbar above the editor from the controls the enabled features provide, and refreshes it
- * after every change. `layout` = names in order ('|' = separator); without it, `DEFAULT_TOOLBAR`.
+ * after every change. `layout` = names in order ('|' = separator); without it, `DEFAULT_TOOLBAR`. Buttons of features
+ * that are off are skipped; a name that is no toolbar button at all (a typo) throws; a name listed twice is drawn once,
+ * at its first place. `remove` = buttons left out.
  * One row: controls that don't fit move into a "More" (⋮) panel at the end. `wrap` = wrap onto more rows instead,
  * while the bar is at least `WRAP_MIN_WIDTH` wide (on a phone, rows of buttons would push the text off the screen).
  */
 const WRAP_MIN_WIDTH = 600
-export function toolbar(controls: Record<string, ToolbarControl>, layout?: string[], wrap = false, bottom = false): Plugin {
+export function toolbar(controls: Record<string, ToolbarControl>, layout?: readonly string[], wrap = false, bottom = false, remove: readonly string[] = []): Plugin {
+  const known = (name: unknown) => typeof name === 'string' && (name in controls || (DEFAULT_TOOLBAR as readonly string[]).includes(name))
   for (const name of layout ?? []) {
-    if (name !== '|' && !(name in controls)) throw new RangeError(`Toolbar item "${name}" is unknown or its feature is off`)
+    if (name !== '|' && !known(name)) throw new RangeError(`Toolbar item "${name}" is unknown (every button name is in defaultToolbar)`)
   }
-  const names = (layout ?? DEFAULT_TOOLBAR).filter((name) => name === '|' || name in controls)
+  if (!Array.isArray(remove)) throw new TypeError("toolbar remove must be a list of button names, e.g. remove: ['print']")
+  for (const name of remove) if (!known(name)) throw new RangeError(`toolbar remove: "${String(name)}" is not a toolbar button (every button name is in defaultToolbar)`)
+  const seen = new Set<string>() // a name listed twice is drawn once, at its first place: [...mine, ...defaultToolbar]
+  const names = (layout ?? DEFAULT_TOOLBAR).filter((name) => name === '|' || (name in controls && !remove.includes(name) && !seen.has(name) && !!seen.add(name)))
   if (!names.some((name) => name !== '|')) return new Plugin({}) // no button (every feature off): no empty bar
   const atEnd = (name: string) => name !== '|' && controls[name].type === 'button' && !!(controls[name] as ToolbarButton).end
   let focusBar: (() => void) | null = null

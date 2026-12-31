@@ -11,6 +11,7 @@ import { type Content, browserDocument, docToFragment, docToHTML } from './conte
 const active = allFeaturesOn(featureList)
 export const schema = createSchema(active)
 export { CONTENT_VERSION, type Content, type DocJSON } from './content.js'
+export { DEFAULT_TOOLBAR as defaultToolbar } from './config.js'
 export type { Features, HeadingLevel, ToolbarItem, StyleOption, TemplateOption, ColorOption, ColorConfig, CodeLanguage, BulletListStyle, NumberedListStyle, NewTabMode, CharacterGroup, EmojiGroup, UploadAdapter, VideoProvider, MentionItem, Mention, MentionTrigger, MentionsConfig, FileInfo, FileOptions } from './config.js'
 export type { Limit } from './features/limit.js'
 export type { SubmitOptions } from './features/submit.js'

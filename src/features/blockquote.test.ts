@@ -16,7 +16,9 @@ describe('blockquote (opt-in)', () => {
     ctrlShift9(el)
     expect(editor.getHTML()).toBe('<p>a</p>')
     expect(() => editor.setContent(quoted)).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['blockquote'] })).toThrow(/blockquote/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['blockquote', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="blockquote"]')).toBeNull()
   })
 
   it('when on: the button and Ctrl+Shift+9 wrap the line in a quote and take it out again', () => {

@@ -12,7 +12,9 @@ describe('underline (opt-in)', () => {
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>a</p>')
     expect(() => editor.setContent(u)).toThrow()
-    expect(() => createEditor(document.createElement('div'), { toolbar: ['underline'] })).toThrow(/underline/)
+    const listed = document.createElement('div')
+    createEditor(listed, { toolbar: ['underline', 'bold'] }) // listed while off: skipped
+    expect(listed.querySelector('[data-command="underline"]')).toBeNull()
   })
 
   it('when on: button after Italic, Ctrl+U and the button toggle it, active state shows', () => {
