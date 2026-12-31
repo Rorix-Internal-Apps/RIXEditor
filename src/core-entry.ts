@@ -54,7 +54,7 @@ export function createEditor(element: HTMLElement, options: CoreEditorOptions = 
  * Saved content → an HTML string, without an editor (a read-only page, a list of notes).
  * `/core` import: reads the core features plus `use`. Pass the same `use` as your editor.
  *
- * Same HTML as `editor.getHTML()`. Reads saved JSON (throws if invalid, like `setContent`), an HTML string (cleaned
+ * Same HTML as `editor.getHTML()`. Reads saved JSON (what no longer fits is left out, like `setContent`), an HTML string (cleaned
  * like `setContent(html)`) or Markdown (`{ format: 'markdown' }` with `use: [markdown]`, `mentions` too).
  * `features` leaves out what your editor has off (`{ heading: false }`). On a server, pass `{ document }`.
  * @example
@@ -93,10 +93,11 @@ export function htmlToContent(html: string, { use, features }: Pick<CoreEditorOp
 }
 
 /**
- * Saved JSON that no longer loads → content that does, plus the names of what was dropped.
+ * Saved JSON that no longer fits → content that does, plus the names of what was dropped.
  * `/core` import: pass the same `use` and `features` as your editor.
  *
- * For when `setContent` throws (e.g. a feature you turned off, a bad link). Unknown parts are removed, their text
+ * `setContent` already opens such JSON the same way; this also tells you what was left out (e.g. a feature you
+ * turned off, a bad link), to log it or tell the user. Unknown parts are removed, their text
  * kept. Browser only.
  * @example
  * const { content, dropped } = repairContent(saved, { use, features })

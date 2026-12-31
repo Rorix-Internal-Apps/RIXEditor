@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, labels, pick, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, labels, pick, toolbarButton, v, opensWithout } from '../testing.js'
 
 const numbered = 'Numbered list style'
 const bullet = 'Bullet list style'
@@ -64,7 +64,7 @@ describe('list styles (opt-in)', () => {
     expect(editor.getContent()).toEqual(ol(null))
     editor.setContent('<ul style="list-style-type: lower-roman"><li><p>a</p></li></ul><ol style="list-style-type: square"><li><p>b</p></li></ol>')
     expect(editor.getHTML()).toBe('<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol>')
-    expect(() => editor.setContent(ol('lower-alpha'))).toThrow(/list style/)
+    expect(opensWithout(editor, ol('lower-alpha'))).toBe(true)
     expect(contentToHTML(ol('upper-alpha'))).toMatch(/list-style-type: upper-alpha/)
   })
 
@@ -151,7 +151,7 @@ describe('list styles (opt-in)', () => {
       const editor = createEditor(document.createElement('div'), { features: { listStyles: true } })
       editor.setContent('<ol reversed start="3" type="a"><li><p>a</p></li></ol>')
       expect(editor.getContent()).toEqual(ol('lower-alpha', { order: 3, reversed: true }))
-      expect(() => editor.setContent(ol(null, { reversed: 'yes' as never }))).toThrow(/reversed/)
+      expect(opensWithout(editor, ol(null, { reversed: 'yes' as never }))).toBe(true)
       expect(contentToHTML(ol(null, { reversed: true }))).toBe('<ol reversed=""><li><p>a</p></li></ol>')
     })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor } from '../index.js'
-import { dropdownOptions, labels, pick, v } from '../testing.js'
+import { dropdownOptions, labels, pick, v, opensWithout } from '../testing.js'
 
 const styles = [
   { label: 'Note box', className: 'note' },
@@ -49,7 +49,7 @@ describe('styles (opt-in)', () => {
     expect(editor.getHTML()).toBe('<p class="warning other">b</p><p class="other">c</p>') // the others are kept as they were (keepUnknown)
     editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', attrs: { className: 'note' }, content: [{ type: 'text', text: 'd' }] }] }))
     expect(editor.getHTML()).toBe('<p class="note">d</p>')
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', attrs: { className: 'evil' } }] }))).toThrow(/Invalid style/)
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'paragraph', attrs: { className: 'evil' } }] }))).toBe(true)
   })
 
   it('true (as in contentToHTML): no menu, any safe class name is kept', () => {

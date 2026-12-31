@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createEditor, contentToHTML, type Content, type UploadAdapter } from '../index.js'
 import { cleanSrc } from './image.js'
-import { key, labels, toolbarButton, v } from '../testing.js'
+import { key, labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Insert image'
 const img = (attrs: Record<string, unknown>, caption?: string): Content =>
@@ -36,7 +36,7 @@ describe('image (opt-in)', () => {
     const editor = createEditor(el, { content: '<p>a</p><img src="https://x.io/a.png">' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(img({ src: 'https://x.io/a.png' }))).toThrow()
+    expect(opensWithout(editor, img({ src: 'https://x.io/a.png' }))).toBe(true)
   })
 
   it('loads HTML: <figure> with width, float and caption, or a bare <img>; bad addresses are dropped', () => {
@@ -65,16 +65,16 @@ describe('image (opt-in)', () => {
     const html = (editor.setContent('<a href="https://x.io/big" target="_blank"><img src="https://x.io/a.png"></a>'), editor.getHTML())
     editor.setContent(html)
     expect(editor.getHTML()).toBe(html)
-    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', href: 'javascript:x' }))).toThrow(/link/)
-    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', href: 'https://x.io', target: '_top' }))).toThrow(/target/)
+    expect(opensWithout(editor, img({ src: 'https://x.io/a.png', href: 'javascript:x' }))).toBe(true)
+    expect(opensWithout(editor, img({ src: 'https://x.io/a.png', href: 'https://x.io', target: '_top' }))).toBe(true)
   })
 
   it('JSON: address, width (1–100 %) and align are checked', () => {
     const editor = createEditor(document.createElement('div'), { features: { image: true } })
     expect(() => editor.setContent(img({ src: 'https://x.io/a.png', alt: 'a', width: 75, align: 'left' }, 'Hi'))).not.toThrow()
-    expect(() => editor.setContent(img({ src: 'javascript:alert(1)' }))).toThrow(/address/)
-    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', width: 150 }))).toThrow(/width/)
-    expect(() => editor.setContent(img({ src: 'https://x.io/a.png', align: 'middle' }))).toThrow(/align/)
+    expect(opensWithout(editor, img({ src: 'javascript:alert(1)' }))).toBe(true)
+    expect(opensWithout(editor, img({ src: 'https://x.io/a.png', width: 150 }))).toBe(true)
+    expect(opensWithout(editor, img({ src: 'https://x.io/a.png', align: 'middle' }))).toBe(true)
     expect(contentToHTML(img({ src: 'https://x.io/a.png', width: 40 }))).toMatch(/^<figure style="width: 40%; margin-left: auto; margin-right: auto;?">/)
   })
 

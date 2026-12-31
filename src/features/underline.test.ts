@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { ctrl, key, labels, para, toolbarButton } from '../testing.js'
+import { ctrl, key, labels, para, toolbarButton, opensWithout } from '../testing.js'
 
 describe('underline (opt-in)', () => {
   const u = para('a', 'underline')
@@ -11,7 +11,7 @@ describe('underline (opt-in)', () => {
     const editor = createEditor(el, { content: '<p><u>a</u></p>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(u)).toThrow()
+    expect(opensWithout(editor, u)).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['underline', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="underline"]')).toBeNull()

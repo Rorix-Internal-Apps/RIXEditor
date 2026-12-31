@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, schema, type Features } from '../index.js'
-import { ctrl, key, pick, selectText, toolbarButton, v } from '../testing.js'
+import { ctrl, key, pick, selectText, toolbarButton, v, opensWithout } from '../testing.js'
 
 const load = (html: string, features: Features = {}) => createEditor(document.createElement('div'), { features, content: html })
 const html = (input: string, features: Features = {}) => load(input, features).getHTML()
@@ -145,7 +145,7 @@ describe('keepUnknown: off stays off', () => {
   it('keepUnknown: false drops it all, as before; kept parts in JSON are rejected or left out', () => {
     const editor = load('<p class="lead"><span class="marker">a</span></p><div class="box">b</div>', { keepUnknown: false })
     expect(editor.getHTML()).toBe('<p>a</p><p>b</p>')
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'keep_textblock', attrs: { tag: 'div', attrs: {} } }] }))).toThrow()
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'keep_textblock', attrs: { tag: 'div', attrs: {} } }] }))).toBe(true)
     editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', attrs: { keep: { class: 'x' } } }] })) // an attribute the schema lacks: left out
     expect(editor.getHTML()).toBe('<p></p>')
   })
@@ -174,7 +174,7 @@ describe('keepUnknown: saved JSON', () => {
       { type: 'keep_object', attrs: { tag: 'video', attrs: { src: 'javascript:alert(1)' } } },
       { type: 'keep_object', attrs: { tag: 'video', attrs: {}, children: [{ tag: 'script', attrs: {} }] } },
     ]
-    for (const block of bad) expect(() => editor.setContent(v({ type: 'doc', content: [block] })), JSON.stringify(block)).toThrow()
+    for (const block of bad) expect(opensWithout(editor, v({ type: 'doc', content: [block] })), JSON.stringify(block)).toBe(true)
   })
 })
 

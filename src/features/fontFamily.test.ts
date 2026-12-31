@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, labels, pick, selectAll, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, labels, pick, selectAll, toolbarButton, v, opensWithout } from '../testing.js'
 
 const font = (family: string): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'fontFamily', attrs: { family } }] }] }] })
@@ -11,7 +11,7 @@ describe('font family (opt-in)', () => {
     const editor = createEditor(el, { content: '<p><span style="font-family: Georgia">a</span></p>' })
     expect(labels(el)).not.toContain('Font family')
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(font('Georgia, serif'))).toThrow()
+    expect(opensWithout(editor, font('Georgia, serif'))).toBe(true)
   })
 
   it('when on: dropdown with Default + short font names, each shown in its font; picking one sets it', () => {
@@ -36,7 +36,7 @@ describe('font family (opt-in)', () => {
         content: [{ type: 'text', text: 'a', marks: [{ type: 'fontFamily', attrs: { family: 'Times New Roman, Times, serif' } }] }, { type: 'text', text: 'b' }],
       },
     ])
-    expect(() => editor.setContent(font('Comic Sans MS'))).toThrow(/Font/)
+    expect(opensWithout(editor, font('Comic Sans MS'))).toBe(true)
   })
 
   it('takes your own fonts; unsafe font strings are an error', () => {

@@ -46,6 +46,7 @@ export function contentToDoc(content: Content | string, schema: Schema, page?: D
 
 function jsonToDoc(content: Content, schema: Schema): Node {
   if (content?.version !== CONTENT_VERSION) throw new RangeError(`Unsupported content version: ${content?.version}`)
+  if (content.doc?.type !== 'doc') throw new RangeError('Saved content needs its doc: { version: 1, doc: { type: \'doc\', content: [...] } }')
   return Node.fromJSON(schema, content.doc) // throws on unknown node/mark types
 }
 
@@ -133,9 +134,9 @@ export const serializing: { page?: Document } = {}
  * `setContent(html)`: what it doesn't know is dropped, its text kept, values checked. All in an inert document.
  * `dropped`: node and mark names found less often after (nodes by count, marks by the length of text they cover).
  */
-export function repairDoc(content: Content, schema: Schema, known: Schema): { doc: Node; dropped: string[] } {
+export function repairDoc(content: Content, schema: Schema, known: Schema, from: Document = document): { doc: Node; dropped: string[] } {
   if (content?.version !== CONTENT_VERSION) throw new RangeError(`Unsupported content version: ${content?.version}`)
-  const page = document.implementation.createHTMLDocument('')
+  const page = from.implementation.createHTMLDocument('')
   const serializer = DOMSerializer.fromSchema(known)
   const fromJSON = (json: DocJSON) => {
     const node = known.nodeFromJSON(json)

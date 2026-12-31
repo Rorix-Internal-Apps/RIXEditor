@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { createEditor, contentToHTML, schema, type Content } from '../index.js'
 import { cleanHref, linkAt, removeLink, setLink } from './link.js'
-import { v } from '../testing.js'
+import { v, opensWithout } from '../testing.js'
 
 const linked = (href: string, target: string | null = null, text = 'a'): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text, marks: [{ type: 'link', attrs: { href, target } }] }] }] })
@@ -42,7 +42,7 @@ describe('link (opt-in)', () => {
   it('is off by default: <a href> keeps only its text, link JSON is rejected', () => {
     const editor = createEditor(document.createElement('div'), { content: '<p><a href="https://x.io">a</a></p>' })
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(linked('https://x.io'))).toThrow()
+    expect(opensWithout(editor, linked('https://x.io'))).toBe(true)
   })
 
   it('loads links from HTML: bad addresses lose the link (text stays), new tab gets rel="noopener noreferrer"', () => {
@@ -56,9 +56,9 @@ describe('link (opt-in)', () => {
   it('JSON: only allowed, already-clean addresses and targets', () => {
     const editor = createEditor(document.createElement('div'), { features: { link: true }, content: linked('mailto:a@b.co', '_blank') })
     expect(editor.getHTML()).toBe('<p><a href="mailto:a@b.co" target="_blank" rel="noopener noreferrer">a</a></p>')
-    expect(() => editor.setContent(linked('javascript:alert(1)'))).toThrow(/not allowed/)
-    expect(() => editor.setContent(linked('example.com'))).toThrow(/not allowed/) // must be saved cleaned (https://)
-    expect(() => editor.setContent(linked('https://x.io', '_top'))).toThrow(/target/)
+    expect(opensWithout(editor, linked('javascript:alert(1)'))).toBe(true)
+    expect(opensWithout(editor, linked('example.com'))).toBe(true) // must be saved cleaned (https://)
+    expect(opensWithout(editor, linked('https://x.io', '_top'))).toBe(true)
     expect(contentToHTML(linked('#intro'))).toBe('<p><a href="#intro">a</a></p>')
   })
 

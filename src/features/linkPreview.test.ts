@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { ctrl, key, selectText, toolbarButton, type, typingView, v, viewHTML } from '../testing.js'
+import { ctrl, key, selectText, toolbarButton, type, typingView, v, viewHTML, opensWithout } from '../testing.js'
 import { autoLink } from './autoLink.js'
 import { linkPreview } from './linkPreview.js'
 import type { LinkPreviewData } from './linkPreview.js'
@@ -31,7 +31,7 @@ describe('linkPreview (opt-in)', () => {
   it('is off by default: a loaded card keeps its text, card JSON is rejected; settings are checked', () => {
     const editor = createEditor(document.createElement('div'), { content: cardB })
     expect(editor.getHTML()).toBe('<p><strong>Page B</strong></p>') // the title stays as text
-    expect(() => editor.setContent(cardJSON)).toThrow()
+    expect(opensWithout(editor, cardJSON)).toBe(true)
     expect(() => createEditor(document.createElement('div'), { features: { linkPreview: {} as never } })).toThrow(/fetch/)
     expect(contentToHTML(cardJSON)).toBe(cardB) // true: cards show, none are made
   })
@@ -104,10 +104,10 @@ describe('linkPreview (opt-in)', () => {
   it('saved JSON is checked: only web addresses and safe pictures', () => {
     const { editor } = setup()
     const card = (attrs: Record<string, unknown>) => v({ type: 'doc', content: [{ type: 'link_card', attrs: { href: 'https://b.io/x', title: 'B', ...attrs } }] })
-    expect(() => editor.setContent(card({ href: 'javascript:alert(1)' }))).toThrow(/address/)
-    expect(() => editor.setContent(card({ href: 'mailto:a@b.co' }))).toThrow(/address/)
-    expect(() => editor.setContent(card({ image: 'javascript:x' }))).toThrow(/image/)
-    expect(() => editor.setContent(card({ title: '' }))).toThrow(/text/)
+    expect(opensWithout(editor, card({ href: 'javascript:alert(1)' }))).toBe(true)
+    expect(opensWithout(editor, card({ href: 'mailto:a@b.co' }))).toBe(true)
+    expect(opensWithout(editor, card({ image: 'javascript:x' }))).toBe(true)
+    expect(opensWithout(editor, card({ title: '' }))).toBe(true)
     editor.setContent('<a data-link-card href="javascript:alert(1)"><strong>x</strong></a>')
     expect(editor.getHTML()).not.toContain('data-link-card')
   })

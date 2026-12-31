@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
 import { toHex } from './colors.js'
-import { dropdownOptions, labels, pick, selectAll, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, labels, pick, selectAll, toolbarButton, v, opensWithout } from '../testing.js'
 
 const colored = (mark: string, color: string): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: mark, attrs: { color } }] }] }] })
@@ -21,7 +21,7 @@ describe('colours', () => {
       const editor = createEditor(el, { content: '<p><span style="color: #d32f2f">a</span></p>' })
       expect(labels(el)).not.toContain('Text color')
       expect(editor.getHTML()).toBe('<p>a</p>')
-      expect(() => editor.setContent(colored('textColor', '#d32f2f'))).toThrow()
+      expect(opensWithout(editor, colored('textColor', '#d32f2f'))).toBe(true)
     })
 
     it('when on: a palette of swatches + Default; picking sets it, the bar under the icon shows it', () => {
@@ -47,8 +47,8 @@ describe('colours', () => {
       expect(editor.getContent().doc.content).toEqual([
         { type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'textColor', attrs: { color: '#d32f2f' } }] }, { type: 'text', text: 'bc' }] },
       ])
-      expect(() => editor.setContent(colored('textColor', '#123456'))).toThrow(/Colour/)
-      expect(() => editor.setContent(colored('textColor', 'red; background: url(x)'))).toThrow(/Colour/)
+      expect(opensWithout(editor, colored('textColor', '#123456'))).toBe(true)
+      expect(opensWithout(editor, colored('textColor', 'red; background: url(x)'))).toBe(true)
     })
 
     it('custom: true adds "Custom…" (the browser colour picker) and allows any #rrggbb', () => {

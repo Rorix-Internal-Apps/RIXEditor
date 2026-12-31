@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { createEditor, contentToHTML, schema, type Content } from '../index.js'
 import { splitItem } from './checklist.js'
-import { ctrl, key, labels, toolbarButton, v } from '../testing.js'
+import { ctrl, key, labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Checklist'
 const item = (text: string, checked = false) => ({ type: 'checklist_item', attrs: { checked }, content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined }] })
@@ -27,7 +27,7 @@ describe('checklist (opt-in)', () => {
     const editor = createEditor(el, { content: '<ul data-checklist><li data-checked="true"><input type="checkbox" checked disabled><div><p>a</p></div></li></ul>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<ul><li><p>a</p></li></ul>')
-    expect(() => editor.setContent(list(item('a')))).toThrow()
+    expect(opensWithout(editor, list(item('a')))).toBe(true)
   })
 
   it('when on: the button makes a checklist (HTML with real, disabled checkboxes) and removes it again', () => {
@@ -106,7 +106,7 @@ describe('checklist (opt-in)', () => {
     expect(editor.getContent()).toEqual(list(item('x', true)))
     editor.setContent('<ul data-checklist><li onclick="alert(1)"><input type="checkbox" checked><p>y</p></li></ul>')
     expect(editor.getContent()).toEqual(list(item('y', true)))
-    expect(() => editor.setContent(list({ ...item('a'), attrs: { checked: 'yes' } }))).toThrow(/checked/)
+    expect(opensWithout(editor, list({ ...item('a'), attrs: { checked: 'yes' } }))).toBe(true)
     expect(contentToHTML(list(item('a', true)))).toBe(html.slice(0, html.indexOf('</li>') + 5) + '</ul>')
   })
 })

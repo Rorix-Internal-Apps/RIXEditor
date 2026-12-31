@@ -147,7 +147,7 @@ createEditor(el, {
 - `standard` (articles, documents): `essentials` + textColor, highlight, alignment, checklist, codeBlock, table,
   specialCharacters, findReplace, wordCount.
 - `allFeatures`: every feature. "Everything except a few": `use: [allFeatures]` and `features: { emoji: false, columns: false }`.
-  About the size of the full import (~84 kB).
+  About the size of the full import (~85 kB).
 
 ```js
 import { allFeatures } from '@rorix/rixeditor/features'
@@ -165,10 +165,10 @@ createEditor(el, {
   features one by one instead.
 - A feature in both a preset and `use` is loaded once.
 
-- Size (our code, gzip; ProseMirror comes on top): `/core` alone about 21 kB, with a table about 26 kB,
-  with `essentials` about 27 kB, with `standard` about 39 kB, with `allFeatures` about 84 kB, the full import about 84 kB. `npm run build` checks that `/core` stays under 22 kB.
-  What an app really downloads (minified, gzip, ProseMirror included): about 91 kB for the core features, 121 kB with
-  `standard`, 165 kB with everything (`npm run sizes:demo` measures these for the demo site).
+- Size (our code, gzip; ProseMirror comes on top): `/core` alone about 22 kB, with a table about 27 kB,
+  with `essentials` about 28 kB, with `standard` about 40 kB, with `allFeatures` about 85 kB, the full import about 85 kB. `npm run build` checks that `/core` stays under 22 kB.
+  What an app really downloads (minified, gzip, ProseMirror included): about 92 kB for the core features, 122 kB with
+  `standard`, 166 kB with everything (`npm run sizes:demo` measures these for the demo site).
 
 ## Without a build tool
 
@@ -797,7 +797,7 @@ editor.setContent(message.text, { format: 'markdown', mentions: message.mentions
 For a read-only page or a list of saved notes, turn saved JSON into HTML without creating an editor:
 ```js
 import { contentToHTML } from '@rorix/rixeditor'
-const html = contentToHTML(savedJson) // same HTML as editor.getHTML(); throws on invalid JSON
+const html = contentToHTML(savedJson) // same HTML as editor.getHTML()
 ```
 With `/core`, pass the same `use` as the editor that saved it, so its tables, images… are read:
 `contentToHTML(savedJson, { use: [table, image] })` (from `@rorix/rixeditor/core`).
@@ -809,7 +809,7 @@ To show it on the page, `contentToDOM` gives the same elements without an HTML s
 ```js
 import { contentToDOM } from '@rorix/rixeditor'      // /core: contentToDOM(saved, { use: [table, image] })
 messageBox.classList.add('editor-content')
-messageBox.replaceChildren(contentToDOM(savedJson))  // a DocumentFragment; throws on invalid JSON
+messageBox.replaceChildren(contentToDOM(savedJson))  // a DocumentFragment
 ```
 
 **Markdown messages:** `contentToDOM(text, { format: 'markdown' })` (and `contentToHTML`) read Markdown, cleaned
@@ -848,27 +848,24 @@ Without `document` on a server it throws "No browser here". The editor itself, `
 stay browser only. No DOM library on your server? Save the HTML next to the JSON when the user saves:
 `save({ json: editor.getContent(), html: editor.getHTML() })`.
 
-### Posts that don't open any more (repairContent)
+### Old posts after you change features (repairContent)
 
-Saved JSON can stop loading in your editor, for example after you turn a feature off (`table: false`, and old posts
-have tables) or when a saved value is broken (a bad link). `setContent` then throws, so nothing unsafe or half-loaded
-is shown. To still open the post, repair it: what loads is kept as it is, unknown parts are removed with their text
-kept, and the rest is cleaned like `setContent(html)`. `dropped` lists what was lost, so you can tell the user or log it.
+Old posts always open, even after you change your features: you turn one off (`table: false`, and old posts have
+tables) or take a value out of a list (`fontSize: { sizes: [14, 18] }`, and old posts use 24). What no longer fits is
+left out, its text kept: the table's text stays, size 24 shows at the normal size. A broken value (a bad link) is left
+out the same way. The editor shows it so, and saving writes it so; until then the saved post is unchanged.
+
+To know what was left out (to tell the user or log it), `repairContent` gives the same content plus `dropped`:
 ```js
 import { repairContent } from '@rorix/rixeditor'      // /core: repairContent(saved, { use, features })
-try {
-  editor.setContent(saved)
-} catch {
-  const { content, dropped } = repairContent(saved, { features: myEditorFeatures }) // e.g. dropped: ['table', 'link']
-  editor.setContent(content)
-  showNotice(`Some parts of this post could not be opened: ${dropped.join(', ')}`)
-}
+const { content, dropped } = repairContent(saved, { features: myEditorFeatures }) // e.g. dropped: ['table', 'link']
+editor.setContent(content)
+if (dropped.length) showNotice(`This post used: ${dropped.join(', ')}. Saving leaves it out.`)
 ```
-It throws only on content that isn't ours at all (a wrong `version`). Content that already loads comes back
-unchanged with `dropped: []`. Browser only. Save the repaired content only when the user saves.
+Content that fits comes back unchanged with `dropped: []`. Browser only.
 
-> **Saved format:** `{ version: 1, doc }`. `setContent` throws on JSON with an unknown version or
-> content that doesn't fit the editor (`repairContent` above opens it anyway). HTML never throws; unsupported parts are dropped.
+> **Saved format:** `{ version: 1, doc }`. `setContent` throws only on JSON that isn't saved content (an unknown
+> version, no `doc`). What doesn't fit the editor is left out, its text kept (above). HTML never throws; unsupported parts are dropped.
 
 > **Required CSS:** import `@rorix/rixeditor/style.css`. It contains ProseMirror's base CSS (without
 > it, spaces and line breaks are not kept correctly) plus the toolbar styles. ProseMirror prints a

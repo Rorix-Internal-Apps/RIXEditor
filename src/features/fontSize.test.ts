@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, labels, pick, selectAll, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, labels, pick, selectAll, toolbarButton, v, opensWithout } from '../testing.js'
 
 const sized = (size: number): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'fontSize', attrs: { size } }] }] }] })
@@ -11,7 +11,7 @@ describe('font size (opt-in)', () => {
     const editor = createEditor(el, { content: '<p><span style="font-size: 18px">a</span></p>' })
     expect(labels(el)).not.toContain('Font size')
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(sized(18))).toThrow()
+    expect(opensWithout(editor, sized(18))).toBe(true)
   })
 
   it('when on: dropdown with Default + the sizes; the button says "Size" until one is picked, then shows it', () => {
@@ -36,7 +36,18 @@ describe('font size (opt-in)', () => {
     expect(editor.getContent().doc.content).toEqual([
       { type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'fontSize', attrs: { size: 18 } }] }, { type: 'text', text: 'bc' }] },
     ])
-    expect(() => editor.setContent(sized(99))).toThrow(/Font size/)
+    expect(opensWithout(editor, sized(99))).toBe(true)
+  })
+
+  it('a size taken out of the list since: the post opens at normal size, the rest kept; saving writes it so', () => {
+    const saved = v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'bold' }, { type: 'fontSize', attrs: { size: 24 } }] }, { type: 'text', text: 'b' }] }] })
+    for (const fontSize of [{ sizes: [14, 18] }, false]) {
+      const editor = createEditor(document.createElement('div'), { features: { fontSize }, content: saved })
+      expect(editor.getHTML()).toBe('<p><strong>a</strong>b</p>')
+      expect(editor.isDirty()).toBe(false) // opening is not an edit
+      expect(editor.getContent()).toEqual(v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'bold' }] }, { type: 'text', text: 'b' }] }] }))
+    }
+    expect(contentToHTML(saved)).toMatch(/font-size: 24px/) // until it is saved again, the view page still shows it
   })
 
   it('takes your own list of sizes; a bad list is an error', () => {

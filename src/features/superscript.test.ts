@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { ctrl, key, labels, para, toolbarButton } from '../testing.js'
+import { ctrl, key, labels, para, toolbarButton, opensWithout } from '../testing.js'
 
 describe('superscript (opt-in)', () => {
   const sup = para('2', 'superscript')
@@ -14,7 +14,7 @@ describe('superscript (opt-in)', () => {
     key(el, { key: 'a', ctrlKey: true })
     ctrl(el, '.')
     expect(editor.getHTML()).toBe('<p>x2</p>')
-    expect(() => editor.setContent(sup)).toThrow()
+    expect(opensWithout(editor, sup)).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['superscript', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="superscript"]')).toBeNull()

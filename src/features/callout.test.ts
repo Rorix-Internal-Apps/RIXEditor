@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { dropdownOptions, key, labels, pick, selectAll, toolbarButton, type, typingView, v } from '../testing.js'
+import { dropdownOptions, key, labels, pick, selectAll, toolbarButton, type, typingView, v, opensWithout } from '../testing.js'
 import { slashMenu } from './slashMenu.js'
 
 const box = (kind: string, text = 'a') => v({ type: 'doc', content: [{ type: 'callout', attrs: { kind }, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }] })
@@ -15,7 +15,7 @@ describe('callout (opt-in)', () => {
     const editor = createEditor(el, { content: '<aside data-callout="tip"><p>a</p></aside>' })
     expect(labels(el)).not.toContain('Callout')
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(box('info'))).toThrow()
+    expect(opensWithout(editor, box('info'))).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['callout', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="callout"]')).toBeNull()
@@ -59,7 +59,7 @@ describe('callout (opt-in)', () => {
   it('loads only known kinds: an unknown kind keeps the text, bad JSON is rejected', () => {
     const { editor } = setup('<aside data-callout="party"><p>a</p></aside>')
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(box('party'))).toThrow(/kind/)
+    expect(opensWithout(editor, box('party'))).toBe(true)
     editor.setContent(box('tip'))
     expect(contentToHTML(editor.getContent())).toBe('<aside data-callout="tip" role="note"><p>a</p></aside>')
   })

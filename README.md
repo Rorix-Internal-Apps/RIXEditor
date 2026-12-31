@@ -16,7 +16,7 @@
 
 - **Your own AI, built in:** an AI assistant that works with any AI service through your server. No AI company inside, no key in the browser, answers stream in and are previewed before they change anything.
 - **Everything included, free:** tables, mentions, paste from documents, find and replace, uploads, slash menu, columns, print and more. MIT licence, no licence key, no paid tier, no cloud service.
-- **Fast to load:** from 91 kB (gzip, ProseMirror included) for the core features. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
+- **Fast to load:** from 92 kB (gzip, ProseMirror included) for the core features. Every feature is one switch, and a feature you turn off is fully gone: not downloaded, not in your saved data.
 - **Data that lasts:** versioned JSON to store, clean HTML to show; older saved content always loads in newer versions.
 - **Works everywhere:** any framework or none; Chrome, Edge, Firefox, Safari, iPhone and Android, with mouse, keyboard and touch. On phones the toolbar stays one row, and menus never spill outside the editor.
 - **Safe by default:** pasted and loaded HTML is cleaned; scripts and unsafe links never get in.
@@ -70,8 +70,8 @@ editor.getText()             // plain text, e.g. for search
 Show saved content on a page without an editor: `contentToHTML(saved)`, or `contentToDOM(saved)` for elements
 without an HTML string (works under a strict Content Security Policy, like the editor itself); on a server,
 `contentToHTML(saved, { document })` with a server DOM such as jsdom. Both also take old
-HTML (cleaned); `htmlToContent(html, { features })` turns it into JSON for good. A saved post that no longer opens
-(e.g. a feature you turned off) can be opened with `repairContent(saved, { features })`: it keeps what loads and tells you what was dropped.
+HTML (cleaned); `htmlToContent(html, { features })` turns it into JSON for good. Old posts always open, even after you turn a
+feature off or take a value out of a list: what no longer fits is left out, its text kept (`repairContent` tells you what).
 
 ## Features
 
@@ -117,9 +117,9 @@ What your app downloads (minified, gzip, ProseMirror included):
 
 | Setup | Size |
 |---|---|
-| `/core` alone (with toolbar) | ~91 kB |
-| `/core` + `standard` | ~121 kB |
-| Everything (60 features) | ~165 kB |
+| `/core` alone (with toolbar) | ~92 kB |
+| `/core` + `standard` | ~122 kB |
+| Everything (60 features) | ~166 kB |
 
 About 70 kB of each is ProseMirror, the engine underneath: if your app already uses ProseMirror, that part is shared.
 

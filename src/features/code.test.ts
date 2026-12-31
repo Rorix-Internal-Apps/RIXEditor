@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { ctrl, labels, para, selectAll, toolbarButton } from '../testing.js'
+import { ctrl, labels, para, selectAll, toolbarButton, opensWithout } from '../testing.js'
 
 describe('inline code (opt-in)', () => {
   const code = para('x = 1', 'code')
@@ -11,7 +11,7 @@ describe('inline code (opt-in)', () => {
     const editor = createEditor(el, { content: '<p><code>x = 1</code></p>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>x = 1</p>')
-    expect(() => editor.setContent(code)).toThrow()
+    expect(opensWithout(editor, code)).toBe(true)
   })
 
   it('when on: button and Ctrl+E toggle it, active state shows', () => {

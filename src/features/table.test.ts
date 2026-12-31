@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { key, labels, toolbarButton, v } from '../testing.js'
+import { key, labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Insert table'
 const cell = (text: string, type = 'table_cell', attrs: Record<string, unknown> = {}) => ({ type, attrs, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -14,7 +14,7 @@ describe('table (opt-in)', () => {
     const editor = createEditor(el, { content: '<table><tr><td>a</td><td>b</td></tr></table>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>ab</p>')
-    expect(() => editor.setContent(tableDoc(cell('a')))).toThrow()
+    expect(opensWithout(editor, tableDoc(cell('a')))).toBe(true)
   })
 
   it('the size picker inserts a rows × columns table, with an empty paragraph after it', () => {
@@ -71,9 +71,9 @@ describe('table (opt-in)', () => {
   it('JSON: spans must be whole numbers from 1, widths numbers', () => {
     const editor = createEditor(document.createElement('div'), { features: { table: true } })
     expect(() => editor.setContent(tableDoc(cell('a', 'table_header'), cell('b', 'table_cell', { colspan: 1, rowspan: 1, colwidth: [80] })))).not.toThrow()
-    expect(() => editor.setContent(tableDoc(cell('a', 'table_cell', { colspan: 0 })))).toThrow(/colspan/)
-    expect(() => editor.setContent(tableDoc(cell('a', 'table_cell', { rowspan: 1.5 })))).toThrow(/rowspan/)
-    expect(() => editor.setContent(tableDoc(cell('a', 'table_cell', { colwidth: ['x'] })))).toThrow(/colwidth/)
+    expect(opensWithout(editor, tableDoc(cell('a', 'table_cell', { colspan: 0 })))).toBe(true)
+    expect(opensWithout(editor, tableDoc(cell('a', 'table_cell', { rowspan: 1.5 })))).toBe(true)
+    expect(opensWithout(editor, tableDoc(cell('a', 'table_cell', { colwidth: ['x'] })))).toBe(true)
     expect(contentToHTML(tableDoc(cell('a')))).toBe('<table><tbody><tr><td><p>a</p></td></tr></tbody></table>')
   })
 
@@ -115,7 +115,7 @@ describe('table: cell colours and captions from any HTML', () => {
     expect(colors(load(html))).toEqual([null, null])
     expect(colors(load(html, { custom: true }))).toEqual(['#123456', null])
     expect(contentToHTML(v({ type: 'doc', content: [{ type: 'table', content: [{ type: 'table_row', content: [cell('a', 'table_cell', { background: '#123456' })] }] }] }))).toMatch(/background-color/)
-    expect(() => load('').setContent(tableDoc(cell('a', 'table_cell', { background: '#123456' })))).toThrow(/colour/)
+    expect(opensWithout(load(''), tableDoc(cell('a', 'table_cell', { background: '#123456' })))).toBe(true)
   })
 
   it('captions: <caption> or a <figure> with a <figcaption> around the table; one line of text', () => {
@@ -123,7 +123,7 @@ describe('table: cell colours and captions from any HTML', () => {
     expect(caption('<table><caption>Our <b>prices</b></caption><tr><td>a</td></tr></table>')).toBe('Our prices')
     expect(caption('<figure><table><tr><td>a</td></tr></table><figcaption>Prices</figcaption></figure>')).toBe('Prices')
     expect(load('<figure><table><tr><td>a</td></tr></table><figcaption>Prices</figcaption></figure>').getText()).not.toMatch(/Prices/)
-    expect(() => load('').setContent(v({ type: 'doc', content: [{ type: 'table', attrs: { caption: 'a\nb' }, content: [{ type: 'table_row', content: [cell('a')] }] }] }))).toThrow(/caption/)
+    expect(opensWithout(load(''), v({ type: 'doc', content: [{ type: 'table', attrs: { caption: 'a\nb' }, content: [{ type: 'table_row', content: [cell('a')] }] }] }))).toBe(true)
   })
 
   it('bad config throws', () => {

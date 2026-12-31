@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { key, labels, para, toolbarButton } from '../testing.js'
+import { key, labels, para, toolbarButton, opensWithout } from '../testing.js'
 
 describe('strikethrough (opt-in)', () => {
   const s = para('a', 'strike')
@@ -16,7 +16,7 @@ describe('strikethrough (opt-in)', () => {
     key(el, { key: 'a', ctrlKey: true })
     ctrlShiftX(el)
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(s)).toThrow()
+    expect(opensWithout(editor, s)).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['strikethrough', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="strikethrough"]')).toBeNull()

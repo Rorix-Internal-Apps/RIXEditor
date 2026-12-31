@@ -11,7 +11,7 @@ import { fileDrop, type FilesListener } from './engine/upload.js'
 import type { Limit } from './features/limit.js'
 import { allFeaturesOn, resolveFeatures, type Features, type Mention, type ToolbarItem } from './config.js'
 import type { ActiveFeature, Feature, TextFormat, ToolbarControl } from './registry/feature.js'
-import { type Content, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
+import { type Content, CONTENT_VERSION, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
 
 // The editor itself, shared by both entries: index.ts (every feature) and core-entry.ts (core features + `use`).
 // `available` = the feature code that entry loaded.
@@ -33,7 +33,7 @@ export interface CustomButton {
 }
 
 export interface EditorOptions {
-  /** Starting content: saved JSON ({ version, doc }) or an HTML string. */
+  /** Starting content: saved JSON ({ version, doc }) or an HTML string. Saved JSON that no longer fits your editor (a feature turned off, a size taken out of its list) still opens: what doesn't fit is left out, its text kept. */
   content?: Content | string
   /**
    * Which features are on. The core features (paragraphs, headings, bold, italic, lists, line break, undo/redo) are on by
@@ -110,7 +110,8 @@ export interface Editor {
    * doesn't support (scripts, links, images, styles, event attributes, turned-off features) is removed.
    * `{ format: 'markdown' }`: the string is Markdown (needs the `markdown` feature), cleaned the same way; add
    * `mentions` (e.g. the `mentionsOf` kept with the message) to make its `@names` mentions again.
-   * Throws on JSON that doesn't fit the schema or has an unknown version. Clears undo history.
+   * Saved JSON that no longer fits your editor (a feature turned off, a size taken out of its list) still opens: what doesn't fit is left out, its text kept. Saving then writes it so.
+   * Throws only on JSON that isn't saved content (unknown version, no doc). Clears undo history.
    */
   setContent(content: Content | string, options?: LoadOptions): void
   /**
@@ -175,14 +176,23 @@ export interface LoadOptions {
   mentions?: Mention[]
 }
 
-/** Saved JSON, HTML or a text format → a checked document of `schema` (`active` = its features: formats, load options). */
-export function readContent(content: Content | string, options: LoadOptions | null | undefined, schema: Schema, active: ActiveFeature[], page?: Document): ProseMirrorNode {
+/**
+ * Saved JSON, HTML or a text format → a checked document of `schema` (`active` = its features: formats, load options).
+ * Saved JSON that no longer fits (a value or feature removed since, a broken value) opens anyway: what doesn't fit is
+ * dropped, its text kept (read with `known`, every loaded feature). Only JSON that isn't ours (wrong version, no doc) throws.
+ */
+export function readContent(content: Content | string, options: LoadOptions | null | undefined, schema: Schema, active: ActiveFeature[], page: Document | undefined, known: () => Schema): ProseMirrorNode {
   const { format = 'html', ...extra } = options ?? {}
   const names = Object.keys(extra).filter((name) => (extra as Record<string, unknown>)[name] !== undefined)
   if (format !== 'html' && format !== 'markdown') throw new Error(`format must be 'html' or 'markdown', got ${JSON.stringify(format)}`)
   if (format === 'html') {
     if (names.length) throw new Error(`${names[0]} works with format: 'markdown'`)
-    return contentToDoc(content, schema, page)
+    try {
+      return contentToDoc(content, schema, page)
+    } catch (error) {
+      if (typeof content === 'string' || content?.version !== CONTENT_VERSION || content.doc?.type !== 'doc') throw error
+      return repairDoc(content, schema, known(), page).doc
+    }
   }
   if (typeof content !== 'string') throw new TypeError(`${format} content must be a text`)
   const needs = (name: string) => new Error(`${name} needs the ${name} feature: features: { ${name}: true } (with /core: use: [${name}])`)
@@ -214,13 +224,13 @@ export interface ShowOptions extends LoadOptions {
 /** Saved JSON, HTML (cleaned) or Markdown → clean HTML with every loaded feature on (so it reads anything they saved), except those `features` turns off. */
 export function contentToHTMLWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
   const active = allFeaturesOn(available, features)
-  return docToHTML(readContent(content, options, createSchema(active), active, page), page)
+  return docToHTML(readContent(content, options, createSchema(active), active, page, () => createSchema(allFeaturesOn(available))), page)
 }
 
 /** Saved JSON (HTML, Markdown) → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
 export function contentToDOMWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
   const active = allFeaturesOn(available, features)
-  return docToFragment(readContent(content, options, createSchema(active), active, page), page)
+  return docToFragment(readContent(content, options, createSchema(active), active, page, () => createSchema(allFeaturesOn(available))), page)
 }
 
 /** HTML → saved JSON, cleaned like `setContent(html)`, with the schema of these features (the editor's: so it loads there). */
@@ -322,7 +332,7 @@ export function createEditorWith(element: HTMLElement, options: EditorOptions, a
     return formats[name]
   }
   const createState = (content?: Content | string, options?: LoadOptions | null) =>
-    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : readContent(content, options, editorSchema, active), plugins })
+    EditorState.create({ schema: editorSchema, doc: content === undefined ? undefined : readContent(content, options, editorSchema, active, undefined, () => createSchema(allFeaturesOn(available))), plugins })
   const listeners = new Set<(content: Content) => void>()
   const restarts = new Set<() => void>() // onChange({ wait }) listeners: restart their wait on every edit (no JSON needed)
   const waiting = new Set<() => void>() // onChange({ wait }) calls not made yet: made now (before loading, on destroy)

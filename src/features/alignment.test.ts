@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { labels, pick, toolbarButton, v } from '../testing.js'
+import { labels, pick, toolbarButton, v, opensWithout } from '../testing.js'
 
 const aligned = (align: unknown): Content => v({ type: 'doc', content: [{ type: 'paragraph', attrs: { align }, content: [{ type: 'text', text: 'a' }] }] })
 
@@ -44,7 +44,7 @@ describe('alignment (opt-in)', () => {
     const editor = createEditor(document.createElement('div'), { features: { alignment: true } })
     editor.setContent('<p style="text-align: start">a</p><p style="text-align: left">b</p>')
     expect(editor.getHTML()).toBe('<p>a</p><p>b</p>')
-    expect(() => editor.setContent(aligned('middle'))).toThrow(/alignment/)
+    expect(opensWithout(editor, aligned('middle'))).toBe(true)
     expect(contentToHTML(aligned('justify'))).toMatch(/text-align: justify/)
   })
 })

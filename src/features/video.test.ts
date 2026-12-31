@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, type Content } from '../index.js'
 import { videoSrc } from './video.js'
-import { labels, toolbarButton, v } from '../testing.js'
+import { labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Insert video'
 const YT = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
@@ -54,7 +54,7 @@ describe('video (opt-in)', () => {
     const editor = createEditor(el, { content: `<p>a</p><iframe src="${YT}"></iframe>` })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(withVideo(YT))).toThrow()
+    expect(opensWithout(editor, withVideo(YT))).toBe(true)
   })
 
   it('loads embed code from YouTube / Vimeo (as privacy-mode players); any other iframe is dropped', () => {
@@ -69,13 +69,13 @@ describe('video (opt-in)', () => {
   it('JSON: only player addresses we make ourselves', () => {
     const editor = createEditor(document.createElement('div'), { features: { video: true } })
     expect(() => editor.setContent(withVideo(YT))).not.toThrow()
-    expect(() => editor.setContent(withVideo('https://www.youtube.com/embed/dQw4w9WgXcQ'))).toThrow(/Video/)
-    expect(() => editor.setContent(withVideo('https://evil.com/x'))).toThrow(/Video/)
+    expect(opensWithout(editor, withVideo('https://www.youtube.com/embed/dQw4w9WgXcQ'))).toBe(true)
+    expect(opensWithout(editor, withVideo('https://evil.com/x'))).toBe(true)
   })
 
   it('{ providers } limits the sites; bad config throws', () => {
     const editor = createEditor(document.createElement('div'), { features: { video: { providers: ['youtube'] } } })
-    expect(() => editor.setContent(withVideo(VIMEO))).toThrow(/Video/)
+    expect(opensWithout(editor, withVideo(VIMEO))).toBe(true)
     expect(() => createEditor(document.createElement('div'), { features: { video: { providers: ['tiktok' as never] } } })).toThrow(/video/)
     expect(() => createEditor(document.createElement('div'), { features: { video: { providers: [] } } })).toThrow(/video/)
   })
@@ -88,8 +88,8 @@ describe('video (opt-in)', () => {
     expect(saved).toMatch(/^<figure data-video="" style="width: 50%; float: left; margin: 0(px)? 1em 1em 0(px)?;?"><iframe /)
     editor.setContent(saved)
     expect(editor.getContent().doc.content![0].attrs).toEqual({ src: YT, width: 50, align: 'left' })
-    expect(() => editor.setContent(doc({ width: 0 }))).toThrow(/Video width/)
-    expect(() => editor.setContent(doc({ align: 'top' }))).toThrow(/Video align/)
+    expect(opensWithout(editor, doc({ width: 0 }))).toBe(true)
+    expect(opensWithout(editor, doc({ align: 'top' }))).toBe(true)
   })
 
   it('video toolbar: left / centered / right and size; the corner handle shows on the selected video', () => {

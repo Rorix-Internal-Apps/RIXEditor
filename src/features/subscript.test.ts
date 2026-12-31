@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { ctrl, labels, para, selectAll, toolbarButton } from '../testing.js'
+import { ctrl, labels, para, selectAll, toolbarButton, opensWithout } from '../testing.js'
 
 describe('subscript (opt-in)', () => {
   const sub = para('2', 'subscript')
@@ -14,7 +14,7 @@ describe('subscript (opt-in)', () => {
     selectAll(el)
     ctrl(el, ',')
     expect(editor.getHTML()).toBe('<p>H2O</p>')
-    expect(() => editor.setContent(sub)).toThrow()
+    expect(opensWithout(editor, sub)).toBe(true)
   })
 
   it('when on: button and Ctrl+, toggle it, active state shows', () => {

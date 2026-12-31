@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state'
 import { createEditor, contentToHTML, schema, type Content } from '../index.js'
 import { bookmarkNames, removeBookmark, setBookmark } from './bookmark.js'
-import { v } from '../testing.js'
+import { v, opensWithout } from '../testing.js'
 
 const marked = (id: unknown): Content => v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }, { type: 'bookmark', attrs: { id } }] }] })
 const html = (state: EditorState) => contentToHTML(v(state.doc.toJSON()))
@@ -11,14 +11,14 @@ describe('bookmark (opt-in)', () => {
   it('is off by default: empty anchors are dropped, bookmark JSON is rejected', () => {
     const editor = createEditor(document.createElement('div'), { content: '<p>a<a id="intro"></a></p>' })
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(marked('intro'))).toThrow()
+    expect(opensWithout(editor, marked('intro'))).toBe(true)
   })
 
   it('loads <a id> and <a name> from HTML as bookmarks; bad names and anchors around text are not', () => {
     const editor = createEditor(document.createElement('div'), { features: { bookmark: true } })
     editor.setContent('<p>a<a id="intro" onclick="x()"></a><a name="old"></a><a id="1bad"></a><a name="toc">Title</a></p>')
     expect(editor.getHTML()).toBe('<p>a<a id="intro"></a><a id="old"></a>Title</p>')
-    expect(() => editor.setContent(marked('has space'))).toThrow(/bookmark name/)
+    expect(opensWithout(editor, marked('has space'))).toBe(true)
     expect(contentToHTML(marked('intro'))).toBe('<p>a<a id="intro"></a></p>')
   })
 

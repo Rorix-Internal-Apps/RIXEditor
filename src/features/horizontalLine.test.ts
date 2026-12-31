@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { labels, toolbarButton, v } from '../testing.js'
+import { labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Horizontal line'
 const withLine = v({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }, { type: 'horizontal_rule' }, { type: 'paragraph' }] })
@@ -11,7 +11,7 @@ describe('horizontal line (opt-in)', () => {
     const editor = createEditor(el, { content: '<p>a</p><hr><p>b</p>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>a</p><p>b</p>')
-    expect(() => editor.setContent(withLine)).toThrow()
+    expect(opensWithout(editor, withLine)).toBe(true)
   })
 
   it('when on: the button inserts a line at the cursor', () => {

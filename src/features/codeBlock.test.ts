@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, key, labels, pick, selectAll, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, key, labels, pick, selectAll, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Code block'
 const code = (text: string, language: string | null = null): Content =>
@@ -12,7 +12,7 @@ describe('code block (opt-in)', () => {
     const editor = createEditor(el, { content: '<pre><code class="language-javascript">let a</code></pre>' })
     expect(labels(el)).not.toContain(title)
     expect(editor.getHTML()).toBe('<p>let a</p>')
-    expect(() => editor.setContent(code('a'))).toThrow()
+    expect(opensWithout(editor, code('a'))).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['codeBlock', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="codeBlock"]')).toBeNull()
@@ -80,7 +80,7 @@ describe('code block (opt-in)', () => {
     expect(editor.getContent()).toEqual(code('{\n  "a": 1\n}', 'json'))
     editor.setContent('<pre data-language="bash">ls</pre><pre class="lang-ruby" onclick="alert(1)"><code><b>x</b></code></pre>')
     expect(editor.getHTML()).toBe('<pre><code class="language-bash">ls</code></pre><pre><code>x</code></pre>')
-    expect(() => editor.setContent(code('x', 'ruby'))).toThrow(/language/)
+    expect(opensWithout(editor, code('x', 'ruby'))).toBe(true)
     expect(contentToHTML(code('x', 'javascript'))).toBe('<pre><code class="language-javascript">x</code></pre>')
   })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { ctrl, key, labels, toolbarButton, v } from '../testing.js'
+import { ctrl, key, labels, toolbarButton, v, opensWithout } from '../testing.js'
 
 const indented = (indent: unknown): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', attrs: { indent }, content: [{ type: 'text', text: 'a' }] }] })
@@ -65,8 +65,8 @@ describe('indent (opt-in)', () => {
     const editor = createEditor(document.createElement('div'), { features: { indent: true } })
     editor.setContent('<p style="margin-left: 80px">a</p><p style="margin-left: 2em">b</p><h1 style="margin-left: 1000px">c</h1>')
     expect((editor.getContent().doc.content as { attrs: { indent: number } }[]).map((n) => n.attrs.indent)).toEqual([2, 0, 8])
-    expect(() => editor.setContent(indented(9))).toThrow(/indent/)
-    expect(() => editor.setContent(indented(1.5))).toThrow(/indent/)
+    expect(opensWithout(editor, indented(9))).toBe(true)
+    expect(opensWithout(editor, indented(1.5))).toBe(true)
     expect(contentToHTML(indented(1))).toMatch(/margin-left: 40px/)
   })
 })

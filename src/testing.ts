@@ -1,5 +1,5 @@
 // Small helpers for tests (not part of the package: excluded in tsconfig).
-import type { Content, DocJSON } from './index.js'
+import type { Content, DocJSON, Editor } from './index.js'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
@@ -20,6 +20,15 @@ if (typeof document !== 'undefined' && !document.elementFromPoint) document.elem
 
 /** Wrap a document in our saved format. */
 export const v = (doc: DocJSON): Content => ({ version: 1, doc })
+
+/**
+ * Saved JSON this editor can't hold as it is (a feature off, a value not allowed): it opens anyway (no error), without
+ * what doesn't fit. True when it loaded and came back changed.
+ */
+export function opensWithout(editor: Pick<Editor, 'setContent' | 'getContent'>, content: Content): boolean {
+  editor.setContent(content)
+  return JSON.stringify(editor.getContent()) !== JSON.stringify(content)
+}
 
 /** A document with one paragraph of text, optionally with marks: para('a', 'bold'). */
 export const para = (text: string, ...marks: string[]): Content =>

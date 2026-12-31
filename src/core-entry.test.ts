@@ -105,17 +105,18 @@ describe('@rorix/rixeditor/core (core features + use)', () => {
     expect(contentToHTML(TABLE, { use: [optional.standard] })).toContain('cell')
   })
 
-  it('contentToHTML reads what the same use can read; without it, a table is not in the schema and throws', () => {
+  it('contentToHTML reads what the same use can read; without it, a table is not in the schema: its text is shown', () => {
     expect(contentToHTML({ version: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] } })).toBe('<p>hi</p>')
     expect(contentToHTML(TABLE, { use: [table] })).toContain('cell')
-    expect(() => contentToHTML(TABLE)).toThrow()
+    expect(contentToHTML(TABLE)).not.toContain('<table')
+    expect(contentToHTML(TABLE)).toContain('cell')
   })
 
   it('contentToDOM takes the same use and gives the same elements', () => {
     const box = document.createElement('div')
     box.append(contentToDOM(TABLE, { use: [table] }))
     expect(box.innerHTML).toBe(contentToHTML(TABLE, { use: [table] }))
-    expect(() => contentToDOM(TABLE)).toThrow()
+    expect(contentToDOM(TABLE).textContent).toContain('cell')
   })
 
   it('htmlToContent keeps what the same use supports', () => {

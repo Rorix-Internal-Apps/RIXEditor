@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { createEditor, contentToHTML, type Content, type Features, type UploadAdapter } from '../index.js'
 import { NodeSelection } from 'prosemirror-state'
-import { key, labels, press, toolbarButton, typingView, v } from '../testing.js'
+import { key, labels, press, toolbarButton, typingView, v, opensWithout } from '../testing.js'
 import { file, formatSize } from './file.js'
 
 const pdf = { url: 'https://files.example.com/report.pdf', name: 'Q3 report.pdf', size: 2_516_582, type: 'application/pdf' }
@@ -36,7 +36,7 @@ describe('file (opt-in)', () => {
     expect(labels(el)).not.toContain('Attach file')
     editor.setContent('<a href="https://x.io/a.pdf" data-file data-name="a.pdf">a.pdf</a>')
     expect(editor.getHTML()).toBe('<p>a.pdf</p>')
-    expect(() => editor.setContent(doc(pdf))).toThrow()
+    expect(opensWithout(editor, doc(pdf))).toBe(true)
   })
 
   it('checks its config', () => {
@@ -74,7 +74,7 @@ describe('file (opt-in)', () => {
     editor.setContent('<a href="/a.pdf" data-file data-size="-4" data-type="<b>">a.pdf</a>')
     expect(editor.getContent()).toEqual(doc({ url: '/a.pdf', name: 'a.pdf', size: null, type: '' }))
     for (const bad of [{ url: 'javascript:alert(1)' }, { name: '' }, { size: -1 }, { size: '5' }, { type: 'text/html"><x' }]) {
-      expect(() => editor.setContent(doc({ ...pdf, ...bad }))).toThrow()
+      expect(opensWithout(editor, doc({ ...pdf, ...bad }))).toBe(true)
     }
   })
 

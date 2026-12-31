@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, key, labels, pick, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, key, labels, pick, toolbarButton, v, opensWithout } from '../testing.js'
 
 const p = (text?: string) => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' })
 const column = (size: number, ...blocks: object[]) => ({ type: 'column', attrs: { size }, content: blocks })
@@ -46,7 +46,7 @@ describe('columns (opt-in)', () => {
     const editor = createEditor(el, { content: '<div data-columns><div data-column><p>a</p></div><div data-column><p>b</p></div></div>' })
     expect(labels(el)).not.toContain('Columns')
     expect(editor.getHTML()).toBe('<p>a</p><p>b</p>')
-    expect(() => editor.setContent(doc(cols(column(1, p('a')), column(1, p('b')))))).toThrow()
+    expect(opensWithout(editor, doc(cols(column(1, p('a')), column(1, p('b')))))).toBe(true)
   })
 
   it('the Columns menu (4 layouts) puts the block at the cursor into the first column; the others start empty', () => {
@@ -65,13 +65,13 @@ describe('columns (opt-in)', () => {
     editor.setContent(html)
     expect(editor.getContent()).toEqual(content)
     expect(contentToHTML(content)).toBe(html)
-    expect(() => editor.setContent(doc(cols(column(3, p('a')), column(1, p('b')))))).toThrow() // size 1 or 2 only
-    expect(() => editor.setContent(doc(cols(column(1, p('a')))))).toThrow() // 2 or 3 columns
+    expect(opensWithout(editor, doc(cols(column(3, p('a')), column(1, p('b')))))).toBe(true) // size 1 or 2 only
+    expect(opensWithout(editor, doc(cols(column(1, p('a')))))).toBe(true) // 2 or 3 columns
   })
 
   it('never nested: not inside columns (JSON rejected; pasted HTML is flattened); inside columns the menu changes the layout', () => {
     const { el, editor } = setup(doc(cols(column(1, p('a')), column(1, p('b')))))
-    expect(() => editor.setContent(doc(cols(column(1, cols(column(1, p('x')), column(1, p('y')))), column(1, p('b')))))).toThrow()
+    expect(opensWithout(editor, doc(cols(column(1, cols(column(1, p('x')), column(1, p('y')))), column(1, p('b')))))).toBe(true)
     editor.setContent('<div data-columns><div data-column><div data-columns><div data-column><p>x</p></div><div data-column><p>y</p></div></div></div><div data-column><p>b</p></div></div>')
     const nested = (n: { type: string; content?: object[] }, inColumns = false): boolean =>
       (inColumns && n.type === 'columns') || (n.content ?? []).some((c) => nested(c as typeof n, inColumns || n.type === 'columns'))

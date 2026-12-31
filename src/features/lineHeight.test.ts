@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML, type Content } from '../index.js'
-import { dropdownOptions, labels, pick, toolbarButton, v } from '../testing.js'
+import { dropdownOptions, labels, pick, toolbarButton, v, opensWithout } from '../testing.js'
 
 const spaced = (lineHeight: unknown): Content =>
   v({ type: 'doc', content: [{ type: 'paragraph', attrs: { lineHeight }, content: [{ type: 'text', text: 'a' }] }] })
@@ -33,7 +33,7 @@ describe('line height (opt-in)', () => {
       { type: 'paragraph', attrs: { lineHeight: null }, content: [{ type: 'text', text: 'b' }] },
       { type: 'paragraph', attrs: { lineHeight: null }, content: [{ type: 'text', text: 'c' }] },
     ])
-    expect(() => editor.setContent(spaced(1.5))).toThrow(/Line height/)
+    expect(opensWithout(editor, spaced(1.5))).toBe(true)
     expect(() => createEditor(document.createElement('div'), { features: { lineHeight: { heights: [-1] } } })).toThrow(/lineHeight/)
     expect(contentToHTML(spaced(2))).toMatch(/line-height: 2/)
   })

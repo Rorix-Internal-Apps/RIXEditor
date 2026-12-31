@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createEditor, contentToHTML } from '../index.js'
-import { key, labels, selectAll, toolbarButton, v } from '../testing.js'
+import { key, labels, selectAll, toolbarButton, v, opensWithout } from '../testing.js'
 
 const title = 'Quote (Ctrl/Cmd+Shift+9)'
 const quoted = v({ type: 'doc', content: [{ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a' }] }] }] })
@@ -15,7 +15,7 @@ describe('blockquote (opt-in)', () => {
     expect(editor.getHTML()).toBe('<p>a</p>')
     ctrlShift9(el)
     expect(editor.getHTML()).toBe('<p>a</p>')
-    expect(() => editor.setContent(quoted)).toThrow()
+    expect(opensWithout(editor, quoted)).toBe(true)
     const listed = document.createElement('div')
     createEditor(listed, { toolbar: ['blockquote', 'bold'] }) // listed while off: skipped
     expect(listed.querySelector('[data-command="blockquote"]')).toBeNull()
@@ -68,7 +68,7 @@ describe('blockquote (opt-in)', () => {
     expect(editor.getContent()).toEqual(quoted)
     editor.setContent('<blockquote class="x" style="color: red" onclick="alert(1)"><h1>T</h1><ol><li><p>i</p></li></ol></blockquote>')
     expect(editor.getHTML()).toBe('<blockquote class="x"><h1>T</h1><ol><li><p>i</p></li></ol></blockquote>') // class kept (keepUnknown); colour and handler dropped
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'blockquote' }] }))).toThrow()
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'blockquote' }] }))).toBe(true)
     expect(contentToHTML(quoted)).toBe('<blockquote><p>a</p></blockquote>')
   })
 })

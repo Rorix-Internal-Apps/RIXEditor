@@ -32,7 +32,7 @@ export type { ReadRule, ReadStep } from './features/readRules.js'
  * Saved content → an HTML string, without an editor (a read-only page, a list of notes).
  * Full import: reads every feature. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
  *
- * Same HTML as `editor.getHTML()`. Reads saved JSON (throws if invalid, like `setContent`), an HTML string (cleaned
+ * Same HTML as `editor.getHTML()`. Reads saved JSON (what no longer fits is left out, like `setContent`), an HTML string (cleaned
  * like `setContent(html)`) or Markdown (`{ format: 'markdown' }`, `mentions` too). `features` leaves out what your
  * editor has off (`{ heading: false }`). On a server, pass `{ document }`.
  * @example
@@ -40,7 +40,7 @@ export type { ReadRule, ReadStep } from './features/readRules.js'
  */
 export function contentToHTML(content: Content | string, { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
   const read = reading(features)
-  return docToHTML(readContent(content, options, read.schema, read.active, page), page)
+  return docToHTML(readContent(content, options, read.schema, read.active, page, () => schema), page)
 }
 
 /**
@@ -54,7 +54,7 @@ export function contentToHTML(content: Content | string, { features, document: p
  */
 export function contentToDOM(content: Content | string, { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
   const read = reading(features)
-  return docToFragment(readContent(content, options, read.schema, read.active, page), page)
+  return docToFragment(readContent(content, options, read.schema, read.active, page, () => schema), page)
 }
 
 /**
@@ -70,10 +70,11 @@ export const htmlToContent = (html: string, { features }: { features?: EditorOpt
   htmlToContentWith(html, features, featureList)
 
 /**
- * Saved JSON that no longer loads → content that does, plus the names of what was dropped.
+ * Saved JSON that no longer fits → content that does, plus the names of what was dropped.
  * Full import. If your editor comes from `@rorix/rixeditor/core`, import this from there too.
  *
- * For when `setContent` throws (e.g. a feature you turned off, a bad link). Unknown parts are removed, their text
+ * `setContent` already opens such JSON the same way; this also tells you what was left out (e.g. a feature you
+ * turned off, a bad link), to log it or tell the user. Unknown parts are removed, their text
  * kept; the rest is cleaned like `setContent(html)`. Browser only.
  * @example
  * const { content, dropped } = repairContent(saved, { features })

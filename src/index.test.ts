@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
-import { ctrl, selectText } from './testing.js' // also fills jsdom gaps (layout, hit testing)
+import { ctrl, selectText, opensWithout } from './testing.js' // also fills jsdom gaps (layout, hit testing)
 import { fitPopup } from './engine/popup.js'
 import { readFileSync } from 'node:fs'
 import { Node as ProseMirrorNode } from 'prosemirror-model'
@@ -40,16 +40,14 @@ describe('createEditor', () => {
     expect(el.querySelector('strong em, em strong')?.textContent).toBe('world')
   })
 
-  it('rejects content that does not fit the schema', () => {
+  it('saved JSON that does not fit opens without what does not fit', () => {
     const editor = createEditor(document.createElement('div'))
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
-    expect(() => editor.setContent(v({ type: 'doc', content: [] }))).toThrow()
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'heading', attrs: { level: 7 } }] }))).toThrow()
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'bullet_list', content: [] }] }))).toThrow()
-    expect(() =>
-      editor.setContent(v({ type: 'doc', content: [{ type: 'ordered_list', attrs: { order: 'x' }, content: [{ type: 'list_item', content: [{ type: 'paragraph' }] }] }] })),
-    ).toThrow()
-    expect(editor.getContent()).toEqual(v({ type: 'doc', content: [{ type: 'paragraph' }] }))
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'image' }] }))).toBe(true)
+    expect(opensWithout(editor, v({ type: 'doc', content: [] }))).toBe(true)
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'heading', attrs: { level: 7 } }] }))).toBe(true)
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'bullet_list', content: [] }] }))).toBe(true)
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'ordered_list', attrs: { order: 'x' }, content: [{ type: 'list_item', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }] }] }] }))).toBe(true)
+    expect(editor.getText()).toBe('one') // the text stays
   })
 
   it('calls onChange on edits, and undo/redo restore content', () => {
@@ -209,6 +207,9 @@ describe('saving and loading', () => {
     const editor = createEditor(document.createElement('div'))
     expect(() => editor.setContent({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
     expect(() => editor.setContent(rich as unknown as Content)).toThrow(/version/)
+    // Not saved content at all (no doc): an error, never an empty editor that could be saved over the post
+    expect(() => editor.setContent({ version: 1 } as unknown as Content)).toThrow()
+    expect(() => editor.setContent({ version: 1, doc: { type: 'paragraph' } } as unknown as Content)).toThrow()
   })
 
   it('getHTML returns clean HTML', () => {
@@ -222,7 +223,7 @@ describe('saving and loading', () => {
   it('contentToHTML gives the same HTML as getHTML, without an editor', () => {
     expect(contentToHTML(v(rich))).toBe(html)
     expect(() => contentToHTML({ version: 2, doc: rich } as unknown as Content)).toThrow(/version/)
-    expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'image' }] }))).toThrow()
+    expect(contentToHTML(v({ type: 'doc', content: [{ type: 'image' }, { type: 'paragraph', content: [{ type: 'text', text: 'a' }] }] }))).toBe('<p>a</p>') // an image without its address: left out
   })
 
   it('contentToHTML / contentToDOM show any safe value an editor may have saved (own lists, custom colours); editors stay strict', () => {
@@ -247,12 +248,12 @@ describe('saving and loading', () => {
     const box = document.createElement('div')
     box.append(contentToDOM(saved))
     expect(box.innerHTML).toBe(html)
-    // Only safe values: no font that could break out of the style
-    expect(() => contentToHTML(v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'fontFamily', attrs: { family: 'x; background: url(y)' } }]) }] }))).toThrow(/Font not allowed/)
-    // An app's own features still decide when given, and an editor keeps its own lists
-    expect(() => contentToHTML(saved, { features: { fontSize: { sizes: [12] } } })).toThrow(/Font size not allowed/)
+    // Only safe values: a font that could break out of the style is left out (its text shown)
+    expect(contentToHTML(v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'fontFamily', attrs: { family: 'x; background: url(y)' } }]) }] }))).not.toMatch(/url|font-family/)
+    // An app's own features still decide when given (a size not in its list: normal size), and an editor keeps its own lists
+    expect(contentToHTML(saved, { features: { fontSize: { sizes: [12] } } })).not.toMatch(/font-size/)
     const editor = createEditor(document.createElement('div'), { features: { textColor: true } })
-    expect(() => editor.setContent(v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'textColor', attrs: { color: '#123456' } }]) }] }))).toThrow(/Colour not allowed/)
+    expect(opensWithout(editor, v({ type: 'doc', content: [{ type: 'paragraph', content: text([{ type: 'textColor', attrs: { color: '#123456' } }]) }] }))).toBe(true)
     editor.destroy()
   })
 
@@ -294,15 +295,16 @@ describe('saving and loading', () => {
 
     it('a feature turned off since (table): the post opens, the cell text is kept, table is reported', () => {
       const saved = htmlToContent('<p>Intro</p><table><tr><td>cell</td></tr></table>', { features: { table: true } })
-      expect(() => load(saved)).toThrow() // loading still fails by default
+      expect(load(saved).getText()).toBe('Intro\ncell') // loading opens it the same way by itself
       const { content, dropped } = repairContent(saved)
       expect(load(content).getText()).toBe('Intro\ncell')
+      expect(load(saved).getContent()).toEqual(content)
       expect(dropped).toEqual(expect.arrayContaining(['table', 'table_row', 'table_cell']))
     })
 
     it('a bad link: the link goes, the text and its other marks stay', () => {
       const saved = v({ type: 'doc', content: [para(text('Hi '), text('there', [{ type: 'bold' }, { type: 'link', attrs: { href: 'javascript:alert(1)' } }]))] })
-      expect(() => load(saved as Content, { link: true })).toThrow()
+      expect(load(saved as Content, { link: true }).getHTML()).toBe('<p>Hi <strong>there</strong></p>')
       const { content, dropped } = repairContent(saved as Content, { features: { link: true } })
       expect(load(content, { link: true }).getHTML()).toBe('<p>Hi <strong>there</strong></p>')
       expect(dropped).toEqual(['link'])
@@ -642,7 +644,7 @@ describe('configuration', () => {
     const editor = createEditor(el, { features: { heading: false, lists: false } })
     expect(labels(el)).toEqual(['Bold (Ctrl/Cmd+B)', 'Italic (Ctrl/Cmd+I)', 'Undo (Ctrl/Cmd+Z)', 'Redo (Ctrl/Cmd+Y)'])
     expect(el.querySelectorAll('.editor-separator')).toHaveLength(1)
-    expect(() => editor.setContent(heading(1))).toThrow() // saved JSON with a turned-off feature is rejected
+    expect(opensWithout(editor, heading(1))).toBe(true) // saved JSON with a turned-off feature is rejected
     editor.setContent('<h1>Title</h1><ul><li>one</li></ul>') // HTML is cleaned: text kept as paragraphs
     expect(editor.getHTML()).toBe('<p>Title</p><p>one</p>')
   })
@@ -651,7 +653,7 @@ describe('configuration', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { features: { heading: { levels: [1, 2] } } })
     expect([...el.querySelectorAll('[role=menuitemradio]')].map((b) => b.textContent)).toEqual(['Paragraph', 'Heading 1', 'Heading 2'])
-    expect(() => editor.setContent(heading(3))).toThrow()
+    expect(opensWithout(editor, heading(3))).toBe(true)
     editor.setContent('<h2>a</h2><h3>b</h3>')
     expect(editor.getHTML()).toBe('<h2>a</h2><p>b</p>')
   })
