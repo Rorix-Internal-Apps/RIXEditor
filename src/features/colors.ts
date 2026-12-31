@@ -5,6 +5,7 @@ import * as icons from '../icons.js'
 import type { Feature } from './feature.js'
 
 export interface ColorOption {
+  /** The colour's name: the tooltip and what screen readers say, e.g. 'Brand blue'. */
   label: string
   /** A hex colour, '#rrggbb'. */
   color: string

@@ -24,9 +24,9 @@ export const heading: Feature<HeadingLevel[]> = {
   defaultOn: true,
   settings: (value) => {
     const levels = value === true ? [1, 2, 3] : (value as { levels?: unknown })?.levels
-    if (!Array.isArray(levels)) throw new RangeError('heading must be true, false or { levels: [...] }')
+    if (!Array.isArray(levels)) throw new RangeError('heading must be true, false or { levels: [1, 2, 3] } (levels 1–6)')
     for (const level of levels) {
-      if (!ALL_LEVELS.includes(level)) throw new RangeError(`Invalid heading level in config: ${level}`)
+      if (!ALL_LEVELS.includes(level)) throw new RangeError(`Invalid heading level in config: ${level} (use 1–6, e.g. { levels: [1, 2, 3] })`)
     }
     return [...new Set(levels as HeadingLevel[])].sort()
   },

@@ -22,7 +22,7 @@ export const DEFAULT_EMOJI: EmojiGroup[] = [
 
 function settings(value: unknown): EmojiGroup[] {
   const groups = value === true ? DEFAULT_EMOJI : (value as { groups?: unknown })?.groups
-  if (!Array.isArray(groups)) throw new RangeError('emoji must be true, false or { groups: [{ label, emoji }] }')
+  if (!Array.isArray(groups)) throw new RangeError("emoji must be true, false or { groups: [{ label: 'Team', emoji: ['👍', '🎉'] }] }")
   for (const group of groups) {
     const ok = typeof group?.label === 'string' && group.label && Array.isArray(group.emoji) && group.emoji.every((e: unknown) => typeof e === 'string' && e && e.length <= 16)
     if (!ok) throw new RangeError(`Invalid emoji group: ${JSON.stringify(group)}`)

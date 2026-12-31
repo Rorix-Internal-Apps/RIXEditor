@@ -24,7 +24,7 @@ export const fontSize: Feature<number[]> = {
   settings: (value) => {
     const sizes = value === true ? DEFAULT_FONT_SIZES : (value as { sizes?: unknown })?.sizes
     if (!Array.isArray(sizes) || !sizes.length || !sizes.every((n) => Number.isInteger(n) && n > 0 && n <= 400)) {
-      throw new RangeError('fontSize must be true, false or { sizes: [whole px numbers] }')
+      throw new RangeError('fontSize must be true, false or { sizes: [12, 16, 20] } (whole px numbers)')
     }
     return [...new Set(sizes as number[])].sort((a, b) => a - b)
   },

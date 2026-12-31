@@ -96,7 +96,7 @@ export const codeBlock: Feature<CodeLanguage[]> = {
   defaultOn: false,
   settings: (value) => {
     const languages = value === true ? DEFAULT_LANGUAGES : (value as { languages?: unknown })?.languages
-    if (!Array.isArray(languages)) throw new RangeError('codeBlock must be true, false or { languages: [{ label, value }] }')
+    if (!Array.isArray(languages)) throw new RangeError("codeBlock must be true, false or { languages: [{ label: 'Go', value: 'go' }] }")
     for (const lang of languages) {
       if (typeof lang?.label !== 'string' || !lang.label || !LANGUAGE.test(lang?.value)) {
         throw new RangeError(`Invalid codeBlock language: ${JSON.stringify(lang)} (value: letters, digits, _ + -)`)

@@ -84,6 +84,7 @@ function autoLinkPlugin(type: MarkType) {
   })
 }
 
+/** Turns typed or pasted web and email addresses into links (Backspace right after undoes it). Needs `link`. Opt-in. */
 export const autoLink: Feature = {
   name: 'autoLink',
   defaultOn: false,

@@ -9,6 +9,7 @@ type Stats = { words: number; characters: number }
 export interface Limit {
   /** Characters, spaces included (an emoji is one); a mention counts as its text, e.g. "@Ada". */
   characters?: number
+  /** Words: what the word count counts. */
   words?: number
   /** "120 / 500 characters" in the footer, warning colour from 90%, red at the limit. Default true. */
   counter?: boolean

@@ -8,7 +8,9 @@ import type { Feature, Shortcut } from './feature.js'
 
 /** A suggestion from the app's `search`. Extra fields are allowed and ignored. */
 export interface MentionItem {
+  /** Your id for the person or thing, e.g. a user id. Saved with the mention: trust this one. */
   id: string
+  /** The name shown, e.g. 'Ada Lovelace'. */
   label: string
   /** Avatar picture (safe image URLs only: http(s), same-site path, data:image). Without it: initials. */
   image?: string
@@ -72,8 +74,18 @@ type OnClick = (mention: Mention) => void
  */
 export type MentionsConfig =
   | MentionItem[]
-  | (MentionSource & MentionOptions & { trigger?: string; onClick?: OnClick })
-  | { triggers: MentionTrigger[]; onClick?: OnClick }
+  | (MentionSource & MentionOptions & {
+      /** The character that opens the list. Default '@'. */
+      trigger?: string
+      /** Called on a click on a mention, e.g. to open a profile. */
+      onClick?: OnClick
+    })
+  | {
+      /** One entry per character that opens a list: `[{ trigger: '@', items }, { trigger: '#', search }]`. */
+      triggers: MentionTrigger[]
+      /** Called on a click on a mention, e.g. to open a profile. */
+      onClick?: OnClick
+    }
 
 interface Settings {
   triggers: { trigger: string; search: (query: string) => Promise<MentionItem[]> | MentionItem[]; color?: string; getColor?: MentionOptions['getColor']; minChars: number; maxItems: number; label: string; allowSpaces: boolean }[]

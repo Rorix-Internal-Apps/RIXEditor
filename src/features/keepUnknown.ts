@@ -403,6 +403,7 @@ function withoutBlockStyles(spec: NodeSpec, schema: () => Schema): NodeSpec {
   }
 }
 
+/** Keeps HTML no feature understands (cleaned, editable) instead of dropping it. A core feature: on by default, `keepUnknown: false` turns it off. */
 export const keepUnknown: Feature = {
   name: 'keepUnknown',
   defaultOn: true,

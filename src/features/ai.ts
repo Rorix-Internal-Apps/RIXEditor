@@ -14,10 +14,15 @@ import type { Feature, ToolbarControl } from './feature.js'
 
 /** An action in the AI menu. `prompt` = the instruction sent. `insert`: the answer goes below (Continue writing). `ask`: puts `prompt` in the Ask box to finish (Translate to …). */
 export interface AIAction {
+  /** Your name for it, sent with the request and in `onResult`, e.g. 'grammar'. */
   id: string
+  /** The text in the menu, e.g. 'Fix grammar'. */
   label: string
+  /** The instruction sent to the AI, e.g. 'Fix spelling and grammar.' */
   prompt: string
+  /** `true`: the answer goes below the text instead of replacing it (e.g. Continue writing). */
   insert?: boolean
+  /** `true`: puts `prompt` in the Ask box for the user to finish (e.g. 'Translate to '). */
   ask?: boolean
   /** Shown before the label: one of our icons ('ai', 'edit', 'translate') or any emoji / short text (set as text). Default: ✨ ('ai'). */
   icon?: string
@@ -47,8 +52,11 @@ export type AIAnswer = string | Response | AsyncIterable<string>
 export type AIRun = (request: AIRequest, options: { signal: AbortSignal }) => AIAnswer | Promise<AIAnswer>
 /** What happened, for the app's logs and usage counts (no text: the app has the request in `beforeSend`). */
 export interface AIEvent {
+  /** The action's `id`, or 'custom' for the Ask box. */
   action: string
+  /** What happened to the answer. */
   outcome: 'replaced' | 'inserted' | 'discarded' | 'cancelled' | 'failed' | 'blocked'
+  /** What went wrong, when `outcome` is 'failed'. */
   error?: unknown
 }
 /** Every text the AI panel shows: change any (language, tone) or set `notice` to show a note under answers. */
@@ -57,37 +65,61 @@ export interface AIMessages {
   button: string
   /** The word next to its icon; empty = icon only. */
   label: string
+  /** The panel's name. Default 'AI assistant'. */
   title: string
+  /** The Ask box hint when text is selected. Default 'Ask AI to edit or improve…'. */
   ask: string
+  /** The Ask box hint with nothing selected. Default 'Ask AI to write…'. */
   write: string
+  /** The send button. Default 'Send'. */
   send: string
+  /** While the answer comes in. Default 'Writing…'. */
   writing: string
+  /** When the answer is complete. Default 'Suggestion ready'. */
   ready: string
+  /** Stops a running answer. Default 'Cancel'. */
   cancel: string
+  /** Puts the answer in place of the text. Default 'Replace'. */
   replace: string
+  /** Puts the answer at the cursor. Default 'Insert'. */
   insertHere: string
+  /** Puts the answer below the text. Default 'Insert below'. */
   insertBelow: string
+  /** Asks again. Default 'Try again'. */
   retry: string
+  /** Throws the answer away. Default 'Discard'. */
   discard: string
   /** The chip that says what the AI works on: 'Selection · 12 words', 'Paragraph · 40 words', 'New text'. */
   selection: string
+  /** Default 'Paragraph'. */
   paragraph: string
+  /** Default 'New text'. */
   newText: string
+  /** Default 'word' (1 word). */
   word: string
+  /** Default 'words' (12 words). */
   words: string
   /** The chip for the whole document sent as background (`context: 'document'`), and its × ('Leave out: Document'). */
   document: string
+  /** Default 'Leave out'. */
   leaveOut: string
   /** The ✕ button's name. */
   close: string
   /** A note under every answer, e.g. 'AI can make mistakes. Check before using.' Empty = none (default). */
   notice: string
+  /** Your server answered 401 / 403. Default 'Please sign in again to use AI.' */
   signIn: string
+  /** Your server answered 429. Default 'Too many requests. Try again in a moment.' */
   busy: string
+  /** No full answer within `timeout`. Default 'AI took too long to answer.' */
   timeout: string
+  /** Any other error. Default "Couldn't get a suggestion." */
   failed: string
+  /** `beforeSend` returned false. Default "This text can't be sent to AI." */
   blocked: string
+  /** The answer was empty. Default 'AI gave no answer.' */
   empty: string
+  /** The answer goes over the editor's `limit`. Default "The suggestion doesn't fit the length limit." */
   tooLong: string
 }
 export interface AIConfig {
@@ -113,7 +145,9 @@ export interface AIConfig {
   timeout?: number
   /** Called before sending: return the request (changed: hide private data, add ids) or false to block it. */
   beforeSend?: (request: AIRequest) => AIRequest | false | Promise<AIRequest | false>
+  /** Called when an answer is used, thrown away or fails: `{ action, outcome, error? }` (e.g. for your statistics). */
   onResult?: (event: AIEvent) => void
+  /** Your own texts for the panel (another language, another tone), e.g. `{ title: 'Assistant', send: 'Go' }`. */
   messages?: Partial<AIMessages>
 }
 type Settings = Required<Omit<AIConfig, 'endpoint' | 'headers' | 'credentials' | 'beforeSend' | 'onResult' | 'messages'>> &

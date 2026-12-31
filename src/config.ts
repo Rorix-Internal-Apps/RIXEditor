@@ -24,21 +24,25 @@ export type { HeadingLevel, ColorOption, CodeLanguage, BulletListStyle, Numbered
 
 /** One entry of the Styles dropdown: its name in the menu and the CSS class it puts on the paragraph or heading. */
 export interface StyleOption {
+  /** The name in the Styles menu, e.g. 'Note box'. */
   label: string
+  /** The CSS class put on the paragraph or heading, e.g. 'note'. You write its CSS. */
   className: string
 }
 
 /** One entry of the Insert template menu. `content` is HTML or saved JSON (`getContent()`); it's cleaned through the schema. */
 export interface TemplateOption {
+  /** The name in the menu, e.g. 'Meeting notes'. */
   title: string
   /** A short line under the title in the menu. */
   description?: string
   /** A short text icon before the title, e.g. an emoji: '📝'. */
   icon?: string
+  /** What is inserted: HTML, e.g. '<h2>Agenda</h2><p></p>', or saved JSON from `getContent()`. */
   content: string | Content
 }
 
-/** Settings for `textColor` and `highlight`. */
+/** Settings for `textColor` and `highlight`, e.g. `{ colors: [{ label: 'Brand', color: '#0057b8' }], custom: true }`. */
 export interface ColorConfig {
   /** The palette. Default: a built-in set of 15 text colours / 8 highlight colours. */
   colors?: ColorOption[]
@@ -55,10 +59,18 @@ export interface ColorConfig {
  * A feature with settings takes an object instead of `true`, e.g. `heading: { levels: [1, 2] }`.
  */
 export interface Features {
+  /** Bold (Ctrl/Cmd+B). On by default; `false` turns it off. */
   bold?: boolean
+  /** Italic (Ctrl/Cmd+I). On by default; `false` turns it off. */
   italic?: boolean
-  /** `true` = Heading 1–3. `{ levels: [1, 2, 4] }` = only those levels (1–6). Shortcuts: Ctrl/Cmd+Alt+1…6, Ctrl/Cmd+Alt+0 = paragraph. */
-  heading?: boolean | { levels: HeadingLevel[] }
+  /**
+   * Headings: `true` (default) = Heading 1–3, or `{ levels }` to choose. Shortcuts: Ctrl/Cmd+Alt+1…6, Ctrl/Cmd+Alt+0 = paragraph.
+   * @example heading: { levels: [1, 2] }
+   */
+  heading?: boolean | {
+    /** The headings to offer, 1–6. Default `[1, 2, 3]`. */
+    levels: HeadingLevel[]
+  }
   /** Bullet and numbered lists. */
   lists?: boolean
   /** Undo / redo. */
@@ -75,29 +87,60 @@ export interface Features {
   code?: boolean
   /** "Remove formatting" button (Ctrl/Cmd+\): clears text styles and alignment/line height/indent. Opt-in. */
   removeFormat?: boolean
-  /** Font size dropdown. `true` = 12, 14, 16, 18, 24, 32 px. `{ sizes: [14, 20] }` = your own list. Opt-in. */
-  fontSize?: boolean | { sizes: number[] }
-  /** Font family dropdown. `true` = common web-safe fonts. `{ fonts: ['Inter, sans-serif'] }` = your own list. Opt-in. */
-  fontFamily?: boolean | { fonts: string[] }
-  /** Text colour palette. `true` = built-in palette. Opt-in. */
+  /**
+   * Font size dropdown: `true` = 12, 14, 16, 18, 24, 32 px, or `{ sizes }` for your own list. Opt-in.
+   * @example fontSize: { sizes: [12, 16, 20] }
+   */
+  fontSize?: boolean | {
+    /** The sizes to offer, in whole px. */
+    sizes: number[]
+  }
+  /**
+   * Font family dropdown: `true` = common web-safe fonts, or `{ fonts }` for your own list. Opt-in.
+   * @example fontFamily: { fonts: ['Inter, sans-serif', 'Georgia, serif'] }
+   */
+  fontFamily?: boolean | {
+    /** The fonts to offer, each a CSS font-family value: a font name, then a fallback. */
+    fonts: string[]
+  }
+  /**
+   * Text colour palette: `true` = built-in palette, or `{ colors, custom }`. Opt-in.
+   * @example textColor: { colors: [{ label: 'Brand', color: '#0057b8' }], custom: true }
+   */
   textColor?: boolean | ColorConfig
-  /** Highlight (background colour) palette. `true` = built-in palette. Opt-in. */
+  /**
+   * Highlight (background colour) palette: `true` = built-in palette, or `{ colors, custom }`. Opt-in.
+   * @example highlight: { colors: [{ label: 'Yellow', color: '#fff3a3' }] }
+   */
   highlight?: boolean | ColorConfig
   /** Align left / center / right / justify. Opt-in. */
   alignment?: boolean
-  /** Line height dropdown. `true` = 1, 1.15, 1.5, 2. `{ heights: [1.2, 1.8] }` = your own list. Opt-in. */
-  lineHeight?: boolean | { heights: number[] }
+  /**
+   * Line height dropdown: `true` = 1, 1.15, 1.5, 2, or `{ heights }` for your own list. Opt-in.
+   * @example lineHeight: { heights: [1, 1.5, 2] }
+   */
+  lineHeight?: boolean | {
+    /** The line heights to offer, as numbers: 1.5 = one and a half lines. */
+    heights: number[]
+  }
   /** Indent / outdent paragraphs and headings (Ctrl/Cmd+] / [). In lists they nest items. Opt-in. */
   indent?: boolean
   /** Block quote (Ctrl/Cmd+Shift+9). Opt-in. */
   blockquote?: boolean
   /** Callout box with an icon: Info, Tip, Warning, Error (a dropdown picks or switches the kind). Opt-in. */
   callout?: boolean
-  /** Code block with a language dropdown. `true` = common languages. `{ languages: [{ label: 'Go', value: 'go' }] }` = your own list. Opt-in. */
-  codeBlock?: boolean | { languages: CodeLanguage[] }
+  /**
+   * Code block with a language dropdown: `true` = common languages, or `{ languages }` for your own list. Opt-in.
+   * @example codeBlock: { languages: [{ label: 'Go', value: 'go' }, { label: 'SQL', value: 'sql' }] }
+   */
+  codeBlock?: boolean | {
+    /** The languages to offer: `label` in the menu, `value` saved with the code (letters, digits, _ + -). */
+    languages: CodeLanguage[]
+  }
   /**
    * Enter sends: `{ onSubmit: () => send() }` (chat style; Shift+Enter is a new line), or `key: 'Mod-Enter'` for Ctrl/Cmd+Enter.
    * Open lists (mentions, slash menu), code blocks and IME typing keep their Enter. Return `false` from `onSubmit` for a normal Enter. Opt-in.
+   * @example submit: { onSubmit: () => send() }
    */
   submit?: boolean | SubmitOptions
   /** Horizontal line (`<hr>`). Opt-in. */
@@ -106,50 +149,102 @@ export interface Features {
   checklist?: boolean
   /**
    * List style pickers (1 / a / i, ● / ○ / ■) next to the list buttons; the numbered one also has "Start at" and
-   * "Reverse order". `{ numbered: [...], bullet: [...], startAt: false, reversed: false }` to limit. Needs `lists`. Opt-in.
+   * "Reverse order". `true` = all of them, or an object to limit. Needs `lists`. Opt-in.
+   * @example listStyles: { numbered: ['decimal', 'lower-alpha'], bullet: ['disc', 'square'], startAt: false }
    */
-  listStyles?: boolean | { numbered?: NumberedListStyle[]; bullet?: BulletListStyle[]; startAt?: boolean; reversed?: boolean }
+  listStyles?: boolean | {
+    /** The numbered styles to offer. Default: all ('decimal', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman'). */
+    numbered?: NumberedListStyle[]
+    /** The bullet styles to offer. Default: all ('disc', 'circle', 'square'). */
+    bullet?: BulletListStyle[]
+    /** The "Start at" number box in the numbered menu. Default `true`. */
+    startAt?: boolean
+    /** "Reverse order" in the numbered menu. Default `true`. */
+    reversed?: boolean
+  }
   /**
    * Links (Ctrl/Cmd+K). Allowed: http:, https:, mailto:, tel:, #bookmark. `{ openInNewTab: 'ask' }` (default) shows an
    * "Open in new tab" checkbox (off); 'always' / 'never' hide it. Opt-in.
+   * @example link: { openInNewTab: 'always' }
    */
-  link?: boolean | { openInNewTab?: NewTabMode }
+  link?: boolean | {
+    /** 'ask' (default): an "Open in new tab" checkbox, off. 'always' / 'never': no checkbox, always / never a new tab. */
+    openInNewTab?: NewTabMode
+  }
   /** Turn typed or pasted web / email addresses into links. Needs `link`. Opt-in. */
   autoLink?: boolean
   /**
    * Link preview cards: pasted and new links get a card (title, description, picture, site, icon).
    * `fetch(url)` asks your server for the page's details (browsers can't read other sites). `place`: 'bottom' (default:
    * together at the end, side by side, like a chat) or 'inline' (under their line). `timeout`: ms to wait (8000). Opt-in.
+   * @example linkPreview: { fetch: (url) => fetch('/api/preview?url=' + encodeURIComponent(url)).then((r) => r.json()) }
    */
-  linkPreview?: boolean | { fetch: (url: string) => Promise<LinkPreviewData | null>; place?: LinkPreviewPlace; timeout?: number }
+  linkPreview?: boolean | {
+    /** Asks your server for a page's details: `{ title, description?, image?, siteName?, icon? }`, or `null` for no card. */
+    fetch: (url: string) => Promise<LinkPreviewData | null>
+    /** 'bottom' (default): the cards together after the text. 'inline': each card under its line. */
+    place?: LinkPreviewPlace
+    /** How long to wait for `fetch`, in ms (up to 60000). Default 8000. */
+    timeout?: number
+  }
   /**
    * AI hook: connect your own AI (any service, any server). `{ endpoint: '/api/ai' }` POSTs an `AIRequest` to your server
    * and reads its answer (streamed or not); or `{ run(request, { signal }) }` for full control. Options: `actions`, `custom`
    * (Ask box), `context`, `format`, `shortcut` ('Mod-j'), `timeout`, `headers`, `credentials`, `beforeSend`, `onResult`,
    * `messages`. No AI code or keys in the package: see docs/AI.md. Opt-in.
+   * @example ai: { endpoint: '/api/ai' }
    */
   ai?: boolean | AIConfig
   /** Bookmarks: named places that links can point to (#name). Opt-in. */
   bookmark?: boolean
-  /** Special characters picker (Ω). `true` = built-in groups. `{ groups: [{ label, characters }] }` = your own. Opt-in. */
-  specialCharacters?: boolean | { groups: CharacterGroup[] }
-  /** Emoji picker. `true` = about 200 built-in emoji in 6 groups. `{ groups: [{ label, emoji }] }` = your own. Opt-in. */
-  emoji?: boolean | { groups: EmojiGroup[] }
-  /** Tables: Insert table picker, table tools under the table, Tab between cells, column resizing. `{ resize: false }` = fixed columns. Opt-in. */
+  /**
+   * Special characters picker (Ω): `true` = built-in groups, or `{ groups }` for your own. Opt-in.
+   * @example specialCharacters: { groups: [{ label: 'Currency', characters: ['€', '£', { char: '¥', name: 'Yen' }] }] }
+   */
+  specialCharacters?: boolean | {
+    /** The groups to offer, each `{ label, characters }`. */
+    groups: CharacterGroup[]
+  }
+  /**
+   * Emoji picker: `true` = about 200 built-in emoji in 6 groups, or `{ groups }` for your own. Opt-in.
+   * @example emoji: { groups: [{ label: 'Team', emoji: ['👍', '🎉', '✅'] }] }
+   */
+  emoji?: boolean | {
+    /** The groups to offer, each `{ label, emoji }`. */
+    groups: EmojiGroup[]
+  }
+  /**
+   * Tables: Insert table picker, table tools under the table, Tab between cells, column resizing. Opt-in.
+   * @example table: { resize: false }
+   */
   table?: boolean | Partial<TableSettings>
-  /** Images: Insert image (address), image toolbar (alt text, caption, left / centre / right, size), drag to resize. `upload` = your upload function (enables Upload from computer, paste and drop). Opt-in. */
+  /**
+   * Images: Insert image (address), image toolbar (alt text, caption, left / centre / right, size), drag to resize.
+   * `upload` = your upload function (enables Upload from computer, paste and drop). Opt-in.
+   * @example image: { upload: async (file) => ({ url: await saveOnServer(file) }) }
+   */
   image?: boolean | Partial<ImageSettings>
   /** Layout columns: 2 or 3 side by side (equal, narrow + wide, wide + narrow), any content in each; they stack on narrow screens. Opt-in. */
   columns?: boolean
-  /** Video embeds from YouTube and Vimeo (privacy mode). `{ providers: ['youtube'] }` = only these sites. Opt-in. */
-  video?: boolean | { providers: VideoProvider[] }
+  /**
+   * Video embeds from YouTube and Vimeo (privacy mode): `true` = both, or `{ providers }` for only some. Opt-in.
+   * @example video: { providers: ['youtube'] }
+   */
+  video?: boolean | {
+    /** The sites to allow: 'youtube', 'vimeo'. */
+    providers: VideoProvider[]
+  }
   /**
    * File attachments: Attach file (paperclip), paste and drop through your `upload` function (as for images; pictures
    * still go to images). `accept: ['.pdf', '.docx']` and `maxSize` (MB) are checked first. A card shows icon, name,
    * size and download; a click opens the file in a new tab, or calls `onClick(file)`. `true` = only show files. Opt-in.
+   * @example file: { upload: async (file) => ({ url: await saveOnServer(file) }), accept: ['.pdf', '.docx'], maxSize: 10 }
    */
   file?: boolean | FileOptions
-  /** Grey hint text while the editor is empty: `'Write a comment…'` (`true` = "Start writing…"). Opt-in. */
+  /**
+   * Grey hint text while the editor is empty: your text, or `true` = "Start writing…". Opt-in.
+   * @example placeholder: 'Write a comment…'
+   */
   placeholder?: boolean | string
   /** A footer with the number of words and characters. Opt-in. */
   wordCount?: boolean
@@ -169,7 +264,8 @@ export interface Features {
   pasteFromDocuments?: boolean
   /**
    * Read rules: turn another editor's markup into ours as HTML is loaded, shown or pasted, so old posts keep their
-   * formatting: `[{ match: 'span.big', style: { 'font-size': '22px' } }]`. Opt-in.
+   * formatting. Opt-in.
+   * @example readRules: [{ match: 'span.big', style: { 'font-size': '22px' } }]
    */
   readRules?: boolean | ReadStep[]
   /**
@@ -180,11 +276,23 @@ export interface Features {
   keepUnknown?: boolean
   /** A menu bar above the toolbar (Edit, View, Insert, Format) with the commands of the features that are on. Opt-in. */
   menuBar?: boolean
-  /** The browser's spell check (red underline, right-click suggestions); code is skipped. `{ lang: 'en-GB' }` = check in this language. Opt-in. */
-  spellCheck?: boolean | { lang: string }
-  /** A Styles dropdown with your own CSS classes for paragraphs and headings: `[{ label: 'Note box', className: 'note' }]`. You supply the CSS. Opt-in. */
+  /**
+   * The browser's spell check (red underline, right-click suggestions); code is skipped. Opt-in.
+   * @example spellCheck: { lang: 'en-GB' }
+   */
+  spellCheck?: boolean | {
+    /** The language to check in, as a language tag: 'en-GB', 'de', 'fr-CA'. With `true`: the page's language. */
+    lang: string
+  }
+  /**
+   * A Styles dropdown with your own CSS classes for paragraphs and headings. You supply the CSS. Opt-in.
+   * @example styles: [{ label: 'Note box', className: 'note' }]
+   */
   styles?: boolean | StyleOption[]
-  /** An Insert template menu with your ready-made content: `[{ title, description?, icon?, content }]`, inserted at the cursor. A search box appears from 9 templates. Opt-in. */
+  /**
+   * An Insert template menu with your ready-made content, inserted at the cursor. A search box appears from 9 templates. Opt-in.
+   * @example templates: [{ title: 'Meeting notes', icon: '📝', content: '<h2>Meeting notes</h2><p></p>' }]
+   */
   templates?: boolean | TemplateOption[]
   /** Shift+Enter inserts a line break (`<br>`) in paragraphs and headings; `<br>` in loaded / pasted HTML is kept. On by default (a core feature); `false` turns it off. */
   lineBreak?: boolean
@@ -201,13 +309,20 @@ export interface Features {
    * a faded copy follows the pointer and the other blocks slide apart where it will land. A shortcut moves the cursor's block:
    * Cmd+Shift+↑/↓ on a Mac, Alt+Shift+↑/↓ elsewhere; your own with `{ moveUp: 'Ctrl-Alt-ArrowUp', moveDown: 'Ctrl-Alt-ArrowDown' }`
    * (ProseMirror key names), or `false` for none. Opt-in.
+   * @example dragHandle: { moveUp: 'Ctrl-Alt-ArrowUp', moveDown: 'Ctrl-Alt-ArrowDown' }
    */
-  dragHandle?: boolean | { moveUp?: string | false; moveDown?: string | false }
+  dragHandle?: boolean | {
+    /** The key that moves the cursor's block up, e.g. 'Ctrl-Alt-ArrowUp', or `false` for none. */
+    moveUp?: string | false
+    /** The key that moves the cursor's block down, e.g. 'Ctrl-Alt-ArrowDown', or `false` for none. */
+    moveDown?: string | false
+  }
   /**
    * Mentions. Simplest: a list `[{ id, label }]` (type @, filtered for you). One trigger with options:
    * `{ items | search, trigger?, color?, getColor?, minChars?, maxItems?, onClick? }`. Several: `{ triggers: [{ trigger: '$', items }, { trigger: '%', search }], onClick? }`.
    * Picking a suggestion inserts a chip saved as `{ trigger, id, label }`. List them with `mentionsOf(content)`. Trust `id`, never `label`.
    * `true` = only show mentions (any trigger, no suggestions), e.g. for a read-only page. Opt-in.
+   * @example mentions: [{ id: 'u1', label: 'Ada Lovelace' }]
    */
   mentions?: boolean | MentionsConfig
 }

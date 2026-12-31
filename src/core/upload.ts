@@ -6,6 +6,12 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
  * The app's upload function: stores the file and gives back its address. Call `progress` with 0…1 to move the bar
  * (optional). Throw (or reject) to show an error in place of the file.
  */
+/**
+ * Your upload function: stores the file (on your server) and returns its address. Call `progress(0.5)` to move the
+ * progress bar (0 to 1); throw or reject to show an error.
+ * @example
+ * const upload = async (file) => ({ url: await saveOnServer(file) })
+ */
 export type UploadAdapter = (file: File, progress: (fraction: number) => void) => Promise<{ url: string }>
 
 /** What a feature's upload plugin says about files (read from its plugin spec, so features don't know each other). */

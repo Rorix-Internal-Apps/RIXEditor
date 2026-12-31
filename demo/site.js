@@ -33,7 +33,25 @@ const SETTINGS = {
   styles: [[{ label: 'Lead text', className: 'lead' }, { label: 'Note', className: 'note' }, { label: 'Small print', className: 'small-print' }, { label: 'Big quote', className: 'big-quote' }], "[{ label: 'Lead text', className: 'lead' }, { label: 'Note', className: 'note' }, { label: 'Small print', className: 'small-print' }, { label: 'Big quote', className: 'big-quote' }]"],
   linkPreview: [{ fetch: async (url) => ({ title: new URL(url).hostname, description: 'Demo: in your app, your server sends the real title, text and picture.', siteName: 'Demo preview' }) }, '{ fetch: getPreview }'],
   placeholder: ['Write something…', "'Write something…'"],
-  ai: [{ run: (request) => fakeAI(request), context: 'document', messages: { notice: 'Demo answers: in your app, your own AI writes them.' } }, "{ endpoint: '/api/ai' }"],
+  ai: [{ run: (request) => fakeAI(request), context: 'paragraph', messages: { notice: 'Demo answers: in your app, your own AI writes them.' } }, `{
+  // request = { action, prompt, text, html, format }: what to ask
+  run: async (request, { signal }) => {
+    const res = await fetch('/api/ai', { // your server: it asks your AI
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal, // stops the call when the user cancels
+    })
+    if (!res.ok) throw Object.assign(new Error('AI failed'), { status: res.status })
+    return res // text, a stream or { text }: the editor reads it
+  },
+  context: 'paragraph', // also send the paragraph around the text
+}`, `{
+  run: askAI,           // your AI call: gets { prompt, text }, returns the answer
+  context: 'paragraph', // also send the paragraph around it ('document' = all of it)
+  format: 'markdown',   // answers as 'markdown', 'html' or 'text'
+  // endpoint: '/api/ai', // with your own server: its route instead of run
+}`],
 }
 // A pretend AI for this page (no network, no keys): made-up answers that stream in word by word, like a real one.
 async function* fakeAI({ action, prompt, text }) {
@@ -59,6 +77,7 @@ const HELPERS = {
   image: ['// uploadImage(file) → Promise<{ url }>: your upload to your server', 'const uploadImage = async (file) => ({ url: URL.createObjectURL(file) }) // replace with your upload'],
   file: ['// uploadFile(file) → Promise<{ url }>: your upload to your server', 'const uploadFile = async (file) => ({ url: URL.createObjectURL(file) }) // replace with your upload'],
   linkPreview: ['// getPreview(url) → Promise<{ title, description?, image?, siteName?, icon? }>: ask your server (browsers cannot read other sites)', "const getPreview = async (url) => ({ title: new URL(url).hostname }) // replace with a call to your server"],
+  ai: ['', "const askAI = async ({ prompt, text }) => `${prompt}\\n\\n${text}` // replace with a call to your server, which asks your AI"],
   templates: ['// myTemplates: [{ title, description, content }]', "const myTemplates = [{ title: 'Meeting notes', description: 'Agenda and actions', content: '<h2>Meeting notes</h2><p></p>' }]"],
 }
 
@@ -113,13 +132,13 @@ function imports() {
 }
 
 // ----- The options object, for the live editor and as code -----
-function options(forCode) {
+function options(forCode, htmlPage = false) {
   const features = {}
   for (const name of state.off) features[name] = false
   for (const name of useList().unticked) features[name] = false // use: [a preset] minus these
   for (const name of ALL.filter((n) => state.on.has(n))) {
     const s = SETTINGS[name]
-    if (s) features[name] = forCode ? { code: s[1] } : s[0]
+    if (s) features[name] = forCode ? { code: (htmlPage && s[2]) || s[1] } : s[0]
   }
   const result = {}
   const use = imports()
@@ -140,7 +159,7 @@ function options(forCode) {
 
 /** An options object as source code (values marked { code } are written as they are). */
 function source(value, indent = '') {
-  if (value && typeof value === 'object' && typeof value.code === 'string' && Object.keys(value).length === 1) return value.code // not features: { code: true }
+  if (value && typeof value === 'object' && typeof value.code === 'string' && Object.keys(value).length === 1) return value.code.replaceAll('\n', '\n' + indent) // not features: { code: true }
   if (Array.isArray(value)) return '[' + value.map((v) => source(v, indent)).join(', ') + ']'
   if (value && typeof value === 'object') {
     const inner = indent + '  '
@@ -223,7 +242,7 @@ function showCode() {
   const helpers = Object.keys(HELPERS).filter((n) => state.on.has(n))
   let code
   if (tab === 'code') {
-    const notes = [...helpers.map((n) => HELPERS[n][0]), ...(state.enter ? [SEND[0]] : [])].join('\n')
+    const notes = [...helpers.map((n) => HELPERS[n][0]), ...(state.enter ? [SEND[0]] : [])].filter(Boolean).join('\n')
     code = `import '@rorix/rixeditor/style.css' // once in your app${state.ring ? `\n// in your CSS (${state.ring === 'none' ? 'no focus look: your box shows focus' : 'no glow while typing'}):\n// #editor { ${FOCUS_CSS[state.ring]} }` : ''}
 import { createEditor } from '@rorix/rixeditor/core' // core features built in
 ${featureImport}${notes ? '\n' + notes + '\n' : ''}
@@ -251,7 +270,7 @@ editor.onBlur(() => {
     <script type="module">
       import { createEditor } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/core.js' // core features built in${imported.length ? `\n      import { ${imported.join(', ')} } from 'https://cdn.jsdelivr.net/npm/@rorix/rixeditor/dist/browser/features.js' // added with use` : ''}
 ${stand ? stand + '\n' : ''}
-      const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true) }, '      ')})
+      const editor = createEditor(document.getElementById('editor'), ${source({ content: { code: "'<p>Hello!</p>'" }, ...options(true, true) }, '      ')})
 
       editor.onChange((json) => console.log(json)) // save json to your server
     </${'script'}>

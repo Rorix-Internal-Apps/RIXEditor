@@ -142,6 +142,7 @@ function emptyColumns(state: EditorState) {
   return marks.length ? DecorationSet.create(state.doc, marks) : null
 }
 
+/** Layout columns: 2 or 3 side by side (equal, narrow + wide, wide + narrow), any content in each; they stack on narrow screens. Opt-in. */
 export const columns: Feature = {
   name: 'columns',
   defaultOn: false,

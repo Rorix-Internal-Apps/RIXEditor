@@ -90,7 +90,7 @@ export const listStyles: Feature<ListStyleSettings> = {
   defaultOn: false,
   settings: (value) => {
     const config = value === true ? {} : (value as Record<string, unknown>)
-    if (typeof config !== 'object' || config === null) throw new RangeError('listStyles must be true, false or { numbered: [...], bullet: [...] }')
+    if (typeof config !== 'object' || config === null) throw new RangeError("listStyles must be true, false or { numbered: ['decimal', 'lower-alpha'], bullet: ['disc'], startAt?: false, reversed?: false }")
     const flag = (name: 'startAt' | 'reversed') => {
       if (config[name] !== undefined && typeof config[name] !== 'boolean') throw new RangeError(`listStyles.${name} must be true or false`)
       return config[name] !== false

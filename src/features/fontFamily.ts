@@ -31,7 +31,7 @@ export const fontFamily: Feature<string[]> = {
     const fonts = value === true ? DEFAULT_FONTS : (value as { fonts?: unknown })?.fonts
     // Letters, digits, spaces, commas, hyphens and quotes only, so a font can never break out of the style attribute.
     if (!Array.isArray(fonts) || !fonts.length || !fonts.every((f) => typeof f === 'string' && SAFE_FONT.test(f))) {
-      throw new RangeError('fontFamily must be true, false or { fonts: ["Font name, fallback", ...] }')
+      throw new RangeError("fontFamily must be true, false or { fonts: ['Inter, sans-serif', 'Georgia, serif'] } (a font name, then a fallback)")
     }
     return [...new Set(fonts as string[])]
   },

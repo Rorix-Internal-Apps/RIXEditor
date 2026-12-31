@@ -9,10 +9,13 @@ import type { Feature } from './feature.js'
 
 /** What the app's server found on a page. Only `title` is needed; anything else may be left out. */
 export interface LinkPreviewData {
+  /** The page's title (og:title or <title>). */
   title: string
+  /** A short summary (og:description); the card shows 2 lines. */
   description?: string
   /** The page's picture (og:image): http(s) or a same-site path. */
   image?: string
+  /** The site's name, e.g. 'Example News' (og:site_name); else its address is shown. */
   siteName?: string
   /** The site's small icon (favicon), shown before the site name. Checked like pictures. */
   icon?: string

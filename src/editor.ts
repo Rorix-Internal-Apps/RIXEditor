@@ -50,8 +50,18 @@ export interface EditorOptions {
    * wraps them onto more rows instead while the toolbar is at least 600px wide (narrower, e.g. on phones, it stays one
    * row). `position: 'bottom'` puts the toolbar under the text (e.g. a chat box); its menus then open upward.
    * The app's own buttons go in the list as objects (`CustomButton`), e.g. a Send button with `end: true`.
+   * @example toolbar: { remove: ['print', 'fullscreen'] }
    */
-  toolbar?: boolean | readonly (ToolbarItem | CustomButton)[] | { items?: readonly (ToolbarItem | CustomButton)[]; remove?: readonly ToolbarItem[]; wrap?: boolean; position?: 'top' | 'bottom' }
+  toolbar?: boolean | readonly (ToolbarItem | CustomButton)[] | {
+    /** Your buttons in your order, `'|'` = separator. Default: the default toolbar (`defaultToolbar`). */
+    items?: readonly (ToolbarItem | CustomButton)[]
+    /** Buttons to leave out of the default toolbar (or of `items`), e.g. `['print', 'fullscreen']`. */
+    remove?: readonly ToolbarItem[]
+    /** `true`: buttons that don't fit wrap onto more rows (from 600px wide) instead of going into the ⋮ menu. */
+    wrap?: boolean
+    /** 'top' (default) or 'bottom': the toolbar under the text, e.g. in a chat box. */
+    position?: 'top' | 'bottom'
+  }
   /**
    * `false` = no frame: the editor draws no border, corners, background or focus ring of its own, so it sits inside
    * the app's own box (e.g. a chat box with the app's buttons under the text). The app's box shows focus
@@ -67,7 +77,10 @@ export interface EditorOptions {
    * Paste. Ctrl/Cmd+Shift+V always pastes plain text (Safari: Cmd+Option+Shift+V). `{ plainText: true }` = every paste
    * is plain text: only the words, each line a paragraph (e.g. for a comment box).
    */
-  paste?: { plainText?: boolean }
+  paste?: {
+    /** `true`: every paste is plain text (no formatting), not only Ctrl/Cmd+Shift+V. */
+    plainText?: boolean
+  }
   /**
    * At most this many characters (spaces included) and / or words: `{ characters: 500 }`. Typing stops at the limit and
    * a paste is cut to fit; deleting always works (also when loaded content is over). Shows "120 / 500 characters" in the
@@ -106,14 +119,22 @@ export interface Editor {
    * content (for auto-save). A waiting call is never lost: it is made before `setContent` loads other content and on
    * `destroy()`; removing the listener cancels it.
    */
-  onChange(listener: (content: Content) => void, options?: { wait?: number }): () => void
+  onChange(listener: (content: Content) => void, options?: {
+    /** Call once edits pause for this many ms, with the latest content (e.g. 1000 for autosave). */
+    wait?: number
+  }): () => void
   /**
    * `false` = read-only: the text can be read, selected and copied, but not changed; editing buttons are disabled and
    * links open. `true` = editable again.
    */
   setEditable(editable: boolean): void
   /** Words and characters (spaces included) in the document, e.g. for a counter or a limit. */
-  getStats(): { words: number; characters: number }
+  getStats(): {
+    /** Words in the text. */
+    words: number
+    /** Characters, spaces included (an emoji is one). */
+    characters: number
+  }
   /** Called when the focus comes into the editor (text, toolbar or its popups). Returns a function that removes the listener. */
   onFocus(listener: () => void): () => void
   /** Called when the focus leaves the whole editor (not when it moves to the toolbar or a popup). Returns a remover. */
@@ -139,6 +160,7 @@ export interface Editor {
   isDirty(): boolean
   /** Marks the current content as saved: `isDirty()` is false until the next change. */
   markClean(): void
+  /** Removes the editor: its toolbar, listeners and classes. A waiting `onChange({ wait })` call is made first. */
   destroy(): void
 }
 
@@ -180,6 +202,7 @@ export function readContent(content: Content | string, options: LoadOptions | nu
 
 /** `contentToDOM` / `contentToHTML` options: how to read the content, and `features` (e.g. `{ heading: false }`: left out, as in the editor). */
 export interface ShowOptions extends LoadOptions {
+  /** Your editor's `features`, so what it has off is left out (`{ heading: false }`: `# Title` stays text). */
   features?: Features
   /**
    * Without a browser (on a server): a document from a server DOM library, e.g. `new JSDOM().window.document`, to
@@ -208,7 +231,9 @@ export function htmlToContentWith(html: string, features: Features | undefined, 
 
 /** What `repairContent` gives: content that loads in the editor, and the node / mark names that were dropped. */
 export interface Repaired {
+  /** The content that loads now: save it in place of the old one. */
   content: Content
+  /** The names of what was removed (e.g. 'table', 'link'); empty when nothing was. */
   dropped: string[]
 }
 

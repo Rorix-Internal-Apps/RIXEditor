@@ -19,7 +19,7 @@ export const lineHeight: Feature<number[]> = {
   settings: (value) => {
     const heights = value === true ? DEFAULT_LINE_HEIGHTS : (value as { heights?: unknown })?.heights
     if (!Array.isArray(heights) || !heights.length || !heights.every(isHeight)) {
-      throw new RangeError('lineHeight must be true, false or { heights: [numbers like 1.5] }')
+      throw new RangeError('lineHeight must be true, false or { heights: [1, 1.5, 2] }')
     }
     return [...new Set(heights as number[])].sort((a, b) => a - b)
   },

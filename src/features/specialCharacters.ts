@@ -6,7 +6,12 @@ export interface CharacterGroup {
   /** Group heading, e.g. 'Currency'. */
   label: string
   /** The characters: '€' or { char: '€', name: 'Euro' } (the name is the tooltip and what screen readers say). */
-  characters: (string | { char: string; name: string })[]
+  characters: (string | {
+    /** The character, e.g. '€'. */
+    char: string
+    /** Its name: the tooltip and what screen readers say, e.g. 'Euro'. */
+    name: string
+  })[]
 }
 
 /** "char name" pairs separated by "|". */
@@ -36,7 +41,7 @@ export const DEFAULT_CHARACTER_GROUPS: CharacterGroup[] = [
 /** Checks the config and gives every character a name. */
 function settings(value: unknown): { label: string; char: string; name: string }[][] {
   const groups = value === true ? DEFAULT_CHARACTER_GROUPS : (value as { groups?: unknown })?.groups
-  if (!Array.isArray(groups)) throw new RangeError('specialCharacters must be true, false or { groups: [{ label, characters }] }')
+  if (!Array.isArray(groups)) throw new RangeError("specialCharacters must be true, false or { groups: [{ label: 'Currency', characters: ['€', '£'] }] }")
   return groups.map((g) => {
     if (typeof g?.label !== 'string' || !g.label || !Array.isArray(g.characters)) throw new RangeError(`Invalid specialCharacters group: ${JSON.stringify(g)}`)
     return g.characters.map((c: unknown) => {
