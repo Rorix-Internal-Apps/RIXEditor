@@ -9,11 +9,11 @@ const rows = (el: HTMLElement) => el.querySelectorAll('.ProseMirror tr').length
 const tab = (el: HTMLElement, shiftKey = false) => key(el, { key: 'Tab', shiftKey })
 
 describe('table (opt-in)', () => {
-  it('is off by default: no button, <table> HTML keeps only its text, table JSON is rejected', () => {
+  it('is off by default: no button, <table> HTML keeps its text (a row per line, cells joined by " · "), table JSON opens without it', () => {
     const el = document.createElement('div')
     const editor = createEditor(el, { content: '<table><tr><td>a</td><td>b</td></tr></table>' })
     expect(labels(el)).not.toContain(title)
-    expect(editor.getHTML()).toBe('<p>ab</p>')
+    expect(editor.getHTML()).toBe('<p>a · b</p>')
     expect(opensWithout(editor, tableDoc(cell('a')))).toBe(true)
   })
 

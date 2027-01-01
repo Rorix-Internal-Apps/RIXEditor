@@ -84,9 +84,49 @@ function parseHTML(html: string, page?: Document): HTMLElement {
 export function readStyles<T extends ParentNode>(root: T, schema?: Schema): T {
   for (const read of (schema?.cached.readHTML ?? []) as ((root: ParentNode) => void)[]) read(root) // features' readHTML
   for (const el of root.querySelectorAll<HTMLElement>('[style]')) el.style.cssText = el.getAttribute('style')!
+  if (schema && !Object.values(schema.nodes).some((type) => type.spec.tableRole)) tableLines(root) // no feature reads tables
   // Line breaks at the very end (copied text often ends with some) would add an empty line after it
   for (let last = root.lastChild; last && (last.nodeName === 'BR' || (last.nodeType === 3 && !last.textContent!.trim())); last = root.lastChild) last.remove()
   return root
+}
+
+/** Elements that make a block: a table cell holding one of these (besides one paragraph) keeps its lines. */
+const BLOCKS = 'address,article,aside,blockquote,details,div,dl,fieldset,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,li,ol,p,pre,section,table,ul'
+
+/** A cell's inline content: the cell itself, or its one paragraph; null when it holds more (paragraphs, a list, a heading). */
+function inlineOf(cell: Element): Element | null {
+  const blocks = cell.querySelectorAll(BLOCKS)
+  if (!blocks.length) return cell
+  const [one] = blocks
+  const alone = blocks.length === 1 && one.parentElement === cell && [...cell.childNodes].every((n) => n === one || !n.textContent!.trim())
+  return alone && (one.localName === 'p' || one.localName === 'div') ? one : null
+}
+
+/**
+ * Tables when no feature reads them (tables off): the browser would read a row's cells as one run of text
+ * ("NameRoleAshaHR"). Each row becomes a line of its cells with " · " between them ("Name · Role"), their bold, links…
+ * kept; a row with a cell of several blocks (a page laid out with a table) gives each cell its own lines instead.
+ * Empty cells and rows are skipped; inner tables go first. Inert elements only (never the page).
+ */
+function tableLines(root: ParentNode) {
+  for (const table of [...root.querySelectorAll('table')].reverse()) {
+    const doc = table.ownerDocument
+    const line = (tag: string, ...groups: globalThis.Node[][]) => {
+      const el = doc.createElement(tag)
+      groups.forEach((nodes, i) => el.append(...(i ? [' · '] : []), ...nodes))
+      return el
+    }
+    const lines: Element[] = []
+    if (table.caption?.textContent!.trim()) lines.push(line('p', [...table.caption.childNodes]))
+    for (const row of table.rows) {
+      const cells = [...row.cells].filter((cell) => cell.textContent!.trim() || cell.querySelector('img'))
+      const parts = cells.map(inlineOf)
+      if (!cells.length) continue
+      if (parts.every(Boolean)) lines.push(line('p', ...parts.map((part) => [...part!.childNodes])))
+      else for (const cell of cells) lines.push(line('div', [...cell.childNodes]))
+    }
+    table.replaceWith(...lines)
+  }
 }
 
 /** The schema's parser for pasted and dropped HTML: styles read under a strict CSP too (`readStyles`), the copied page's own colours left out (`pageColors`). */

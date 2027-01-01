@@ -1075,6 +1075,39 @@ describe('paste as plain text (Ctrl/Cmd+Shift+V, paste: { plainText })', () => {
   })
 })
 
+describe('tables when tables are off: each row a readable line, never glued', () => {
+  const TABLE = '<table border="1" style="width:100%"><tr><th>Name</th><th>Role</th></tr><tr><td>Asha</td><td>HR</td></tr></table>'
+  const load = (html: string, features: Features = {}) => createEditor(document.createElement('div'), { features, content: html }).getHTML()
+
+  it('each row becomes a line, its cells joined by " · " (load, paste and the strictest setup alike)', () => {
+    expect(load(`<h2>Title</h2>${TABLE}<p>After</p>`)).toBe('<h2>Title</h2><p>Name · Role</p><p>Asha · HR</p><p>After</p>')
+    expect(load(TABLE, { keepUnknown: false })).toBe('<p>Name · Role</p><p>Asha · HR</p>')
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p></p>' })
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { types: ['text/html'], files: [], getData: (type: string) => (type === 'text/html' ? TABLE : '') } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+    expect(editor.getHTML()).toBe('<p>Name · Role</p><p>Asha · HR</p>')
+    editor.destroy()
+    el.remove()
+  })
+
+  it("cells keep their bold and links; empty rows are skipped; a cell laid out with several blocks keeps them", () => {
+    expect(load('<table><tr><td><p>Asha</p></td><td><p><strong>HR</strong> <a href="https://x.io">team</a></p></td></tr><tr><td></td><td> </td></tr></table>', { link: true })).toBe(
+      '<p>Asha · <strong>HR</strong> <a href="https://x.io">team</a></p>',
+    )
+    expect(load('<table><tr><td><h3>News</h3><p>One</p></td><td><p>Side</p></td></tr></table>')).toBe('<h3>News</h3><p>One</p><p>Side</p>')
+    expect(load('<table><caption>Staff</caption><tr><td>A<table><tr><td>x</td><td>y</td></tr></table></td><td>B</td></tr></table>')).toBe('<p>Staff</p><p>A</p><p>x · y</p><p>B</p>')
+  })
+
+  it('with tables on, nothing changes; an old post with a table, opened with tables off, reads in lines too', () => {
+    expect(load(TABLE, { table: true })).toMatch(/^<table [^>]*><tbody><tr><th><p>Name<\/p><\/th>/) // kept as it is, border and width too
+    const cell = (text: string) => ({ type: 'table_cell', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+    const saved = v({ type: 'doc', content: [{ type: 'table', content: [{ type: 'table_row', content: [cell('Name'), cell('Role')] }] }] })
+    expect(createEditor(document.createElement('div'), { content: saved }).getHTML()).toBe('<p>Name · Role</p>')
+  })
+})
+
 describe("pasted from a web page: the page's own colours go, real colours and highlights stay", () => {
   // As Chrome and Edge copy a light page (shortened): its normal text colour on every block, white behind part of a line
   const LIGHT =
