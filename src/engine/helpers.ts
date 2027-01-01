@@ -272,6 +272,27 @@ export function insertBlockNode(state: EditorState, node: Node): { tr: Transacti
 }
 
 /**
+ * The caret after a click. A quick second click below the text is a double click, which can put the caret between two
+ * blocks (some browsers then type into a new line): it goes back to the end of the line before. And formatting picked
+ * with nothing selected (Bold, then Italic, before typing) stays while the caret stays (a click back at the same place,
+ * leaving the editor and coming back); moving the caret drops it, as before.
+ */
+export const steadyCaret = () =>
+  new Plugin({
+    appendTransaction: (trs, old, state) => {
+      const { selection } = state
+      const fixed =
+        selection instanceof TextSelection && !(selection.$anchor.parent.inlineContent && selection.$head.parent.inlineContent)
+          ? TextSelection.between(selection.$anchor, selection.$head, -1)
+          : selection
+      const keep = old.storedMarks && !state.storedMarks && fixed.eq(old.selection) && trs.every((tr) => !tr.docChanged && !tr.storedMarksSet)
+      if (fixed === selection && !keep) return null
+      const tr = fixed === selection ? state.tr : state.tr.setSelection(fixed)
+      return keep ? tr.setStoredMarks(old.storedMarks) : tr
+    },
+  })
+
+/**
  * Somewhere to type after the last block. When the document ends with a block you can't type after (an image, a
  * video, a table, a line: atoms and isolating nodes), a click below it, or ↓ / → at its end, adds an empty paragraph
  * there and puts the cursor in it. Knows no feature: it only looks at the node's spec.

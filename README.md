@@ -113,6 +113,8 @@ messageBox.replaceChildren(contentToDOM(saved, { use })) // showing a saved post
 
 Ready-made groups: `essentials` (comments, notes), `standard` (articles, documents) and `allFeatures`, e.g. `use: [standard, image]`.
 
+The options are the same with both imports, `use` included: moving to `/core` later only changes the import line. With `@rorix/rixeditor`, `use` turns features on but doesn't make the download smaller; only `/core` does.
+
 What your app downloads (minified, gzip, ProseMirror included):
 
 | Setup | Size |

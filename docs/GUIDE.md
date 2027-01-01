@@ -16,6 +16,7 @@ Everything in detail. New here? Start with the [README](../README.md).
 - [Link preview](#link-preview)
 - [AI assistant](#ai-assistant)
 - [Character and word limit](#character-and-word-limit)
+- [Paste from other sites](#paste-from-other-sites)
 - [Paste as plain text](#paste-as-plain-text)
 - [Enter sends (chat)](#enter-sends-chat)
 - [Chat box layouts](#chat-box-layouts)
@@ -119,14 +120,16 @@ createEditor(el, {
 })
 ```
 
-- The editor, its methods, the options and the saved JSON are the same both ways; only the import and `use` differ.
+- The editor, its methods, the options and the saved JSON are the same both ways: **the same options object works
+  with either import**, `use` included. With the full import, `use` turns those features on, but it doesn't make
+  that import smaller: the import line decides the download, the options decide what's on.
 - **One rule:** import everything from the path your `createEditor` comes from. `contentToHTML`, `contentToDOM`,
   `htmlToContent` and `repairContent` are in both; your code editor lists both, so pick the one that matches. With
   `/core`, pass them the same `use` as your editor (keep the list in one place: `const use = [table, image]`).
 - The order of `use` doesn't matter. A feature named in `features` but not in `use` throws
   `"table" is not loaded: import { table } from '@rorix/rixeditor/features' and add it to use`.
 - Feature names in `/features` are the same as the `features` keys (`textColor`, `codeBlock`, `dragHandle`…).
-**Presets** (ready-made groups, `/core` only): `essentials`, `standard` and `allFeatures`, imported from `/features` like a feature.
+**Presets** (ready-made groups, in `use` with either import): `essentials`, `standard` and `allFeatures`, imported from `/features` like a feature.
 
 ```js
 import { createEditor } from '@rorix/rixeditor/core'
@@ -295,6 +298,10 @@ The defaults meet WCAG AA contrast in both themes (a test checks it). Colours pe
 
 ## Configuration
 The core features are on by default: paragraphs, headings, bold, italic, lists, line break, undo/redo, and `keepUnknown`: HTML that no feature reads (a `class`, a `<span class="marker">`, an `<aside>` box, `<video>`) is kept on load and paste, cleaned and still editable; `keepUnknown: false` drops it. Turn off what a screen doesn't need with `false`. Every other feature is opt-in: turn it on with `true`, or give its settings with an object.
+
+The options are `content`, `use`, `features`, `toolbar`, `frame`, `theme`, `paste` and `limit`. Any other name throws
+at once (`Unknown option "featurs"`), so a typo or an option that doesn't exist never fails quietly; a feature's name
+there says it goes in `features`, and a size (`height`) that the size comes from your CSS.
 
 ```js
 createEditor(el, {
@@ -588,6 +595,12 @@ createEditor(el, { limit: { characters: 280, counter: false, onLimit: (stats) =>
 - Counted like `getStats()`: characters include spaces (an emoji is one; breaks between paragraphs aren't characters); a mention counts as its text ("@Ada").
 - `onLimit(stats)`: called when typing is stopped or a paste is cut, with `{ words, characters }`.
 - With `/core`: add `use: [limit]` (from `/features`), so apps without a limit don't download its code.
+
+## Paste from other sites
+
+- **Copy from other sites keeps styling in Chrome and Edge:** the browser copies the look the page shows (bold, italic, colours, headings, links), and the editor keeps what its turned-on features read. **Firefox copies only basic formatting** (the page's own tags: bold, italic, links, headings, lists, tables), not the look the site's CSS adds. That is a browser limit, the same in every editor.
+- **The copied page's own colours stay out**, so pasted text follows the editor's theme and stays readable in dark mode: the page's normal text colour (near-black, or the light grey of a dark site) and its white, see-through or grey backgrounds. Real colours and highlights stay (with `textColor` / `highlight` on). Only on paste and drop: `setContent(html)` and saved JSON keep every colour.
+- **Your own site's old posts:** a look that came from your site's CSS (for example italic quotes) was never in the posts. Add those rules once to your CSS, for `.editor-content`: `.editor-content blockquote { font-style: italic; }`.
 
 ## Paste as plain text
 

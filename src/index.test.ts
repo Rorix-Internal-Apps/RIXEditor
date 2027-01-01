@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type ToolbarItem } from './index.js'
+import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, mentionsOf, repairContent, type Content, type DocJSON, type Features, type ToolbarItem } from './index.js'
 import { ctrl, selectText, opensWithout } from './testing.js' // also fills jsdom gaps (layout, hit testing)
 import { fitPopup } from './engine/popup.js'
 import { readFileSync } from 'node:fs'
@@ -8,6 +8,8 @@ import { featureList } from './registry/featureList.js'
 import { allFeaturesOn } from './config.js'
 import { createSchema } from './engine/schema.js'
 import { contentToDoc, docToHTML } from './content.js'
+import { EditorState, TextSelection } from 'prosemirror-state'
+import { steadyCaret } from './engine/helpers.js'
 
 /** Wrap a document in our saved format. */
 const v = (doc: DocJSON): Content => ({ version: 1, doc })
@@ -38,6 +40,30 @@ describe('createEditor', () => {
     const el = document.createElement('div')
     createEditor(el, { content: v(doc) })
     expect(el.querySelector('strong em, em strong')?.textContent).toBe('world')
+  })
+
+  it('a caret between blocks goes back into the text; formatting picked before typing stays while the caret stays', () => {
+    const schema = createSchema(allFeaturesOn(featureList))
+    const doc = schema.node('doc', null, [schema.node('paragraph', null, [schema.text('ab')]), schema.node('paragraph', null, [schema.text('c')])])
+    let state = EditorState.create({ doc, plugins: [steadyCaret()], selection: TextSelection.create(doc, 3) }) // after "ab"
+    const run = (tr: ReturnType<typeof state.tr.setMeta>) => (state = state.applyTransaction(tr).state)
+    const marks = () => state.storedMarks?.map((mark) => mark.type.name)
+    run(state.tr.addStoredMark(schema.marks.bold.create()).addStoredMark(schema.marks.italic.create()))
+    run(state.tr.setSelection(TextSelection.create(state.doc, 3))) // clicked again at the same place
+    expect(marks()).toEqual(['bold', 'italic'])
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}) // ProseMirror warns about a caret between blocks
+    run(state.tr.setSelection(TextSelection.create(state.doc, 4))) // a double click below a line can put it there
+    warn.mockRestore()
+    expect(state.selection.head).toBe(3) // back at the end of the line before
+    expect(marks()).toEqual(['bold', 'italic'])
+    run(state.tr.removeStoredMark(schema.marks.bold)) // Bold clicked off: stays off
+    run(state.tr.setSelection(TextSelection.create(state.doc, 3)))
+    expect(marks()).toEqual(['italic'])
+    run(state.tr.setSelection(TextSelection.create(state.doc, 2))) // the caret moved over text: the picked formatting goes
+    expect(state.storedMarks).toBeNull()
+    run(state.tr.setSelection(TextSelection.create(state.doc, 3)).addStoredMark(schema.marks.bold.create()))
+    run(state.tr.setSelection(TextSelection.create(state.doc, 5))) // to the next line: goes too
+    expect(state.storedMarks).toBeNull()
   })
 
   it('saved JSON that does not fit opens without what does not fit', () => {
@@ -1046,6 +1072,74 @@ describe('paste as plain text (Ctrl/Cmd+Shift+V, paste: { plainText })', () => {
   it('rejects a bad paste option', () => {
     expect(() => createEditor(document.createElement('div'), { paste: true as never })).toThrow(/paste/)
     expect(() => createEditor(document.createElement('div'), { paste: { plainText: 'yes' as never } })).toThrow(/paste/)
+  })
+})
+
+describe("pasted from a web page: the page's own colours go, real colours and highlights stay", () => {
+  // As Chrome and Edge copy a light page (shortened): its normal text colour on every block, white behind part of a line
+  const LIGHT =
+    '<h2 style="color: rgb(200, 0, 0); font-family: system-ui, sans-serif; font-style: normal;">Red heading</h2>' +
+    '<blockquote style="font-style: italic; color: rgb(33, 37, 41); font-family: system-ui, sans-serif;"><p>A quote with <a href="https://example.com/">a link</a>.</p></blockquote>' +
+    '<p style="color: rgb(33, 37, 41); font-size: medium;"><span style="font-weight: bold;">Bold</span>, <span style="color: rgb(211, 47, 47);">red words</span>, <span style="background: rgb(255, 245, 157);">a highlight</span> and plain.</p>' +
+    '<p><span style="color: rgb(33, 37, 41); background-color: rgb(255, 255, 255); display: inline !important; float: none;">part of a line</span></p>'
+  const COLORS: Features = { textColor: { custom: true }, highlight: { custom: true }, blockquote: true, link: true }
+  /** Pastes `html` into a new editor: its HTML and JSON. */
+  const paste = (html: string, features: Features = {}) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const editor = createEditor(el, { content: '<p></p>', features })
+    el.querySelector<HTMLElement>('.ProseMirror')!.focus()
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { types: ['text/html'], files: [], getData: (type: string) => (type === 'text/html' ? html : '') } })
+    el.querySelector('.ProseMirror')!.dispatchEvent(event)
+    const result = { html: editor.getHTML(), content: editor.getContent() }
+    editor.destroy()
+    el.remove()
+    return result
+  }
+  /** Every colour in the JSON: 'textColor #d32f2f red words'. */
+  const colorsOf = (content: Content) => {
+    const found: string[] = []
+    const walk = (node: DocJSON) => {
+      for (const mark of (node.marks ?? []) as DocJSON[]) if ((mark.attrs as { color?: string })?.color) found.push(`${mark.type} ${(mark.attrs as { color: string }).color} ${node.text}`)
+      for (const child of (node.content ?? []) as DocJSON[]) walk(child)
+    }
+    walk(content.doc)
+    return found
+  }
+
+  it('from a light page: its near-black text and white backgrounds go; the red heading, red words and the highlight stay', () => {
+    const { html, content } = paste(LIGHT, COLORS)
+    expect(colorsOf(content)).toEqual(['textColor #c80000 Red heading', 'textColor #d32f2f red words', 'highlight #fff59d a highlight'])
+    expect(html).not.toMatch(/33, 37, 41|255, 255, 255/)
+    // The page's italic quote comes too: Chrome writes the look its CSS gave (font-style) into the copy
+    expect(html).toContain('<blockquote><p><em>A quote with </em><a href="https://example.com/"><em>a link</em></a><em>.</em></p></blockquote>')
+  })
+
+  it('a white box on a paragraph (kept HTML) and a document\'s black text on a see-through background go; a coloured box stays', () => {
+    // In the middle of the paste: a first or last paragraph joins the line pasted into, without its own box styles
+    const box = (style: string) => paste(`<p>Before</p><p style="${style}">Box</p><p>After</p>`).html
+    expect(box('background: rgb(255, 255, 255); color: rgb(33, 37, 41);')).toBe('<p>Before</p><p>Box</p><p>After</p>')
+    const doc = paste('<p><span style="color: rgb(0, 0, 0); background-color: transparent;">Black from a document</span></p>', { textColor: true, highlight: true })
+    expect(doc.html).toBe('<p>Black from a document</p>') // black is in the default palette: still the page's, not a choice
+    expect(box('background: rgb(255, 243, 205);')).toMatch(/<p style="background(-color)?: rgb\(255, 243, 205\);?">Box<\/p>/)
+  })
+
+  it('from a dark page: its light grey text and dark background go, its red stays', () => {
+    const { html, content } = paste('<p><span style="color: rgb(230, 230, 230); background-color: rgb(30, 30, 30);">Light text from a dark page, </span><span style="color: rgb(239, 83, 80);">red</span></p>', COLORS)
+    expect(colorsOf(content)).toEqual(['textColor #ef5350 red'])
+    expect(html).not.toMatch(/230, 230, 230|30, 30, 30/)
+  })
+
+  it('a paste all in one real colour keeps it', () => {
+    expect(colorsOf(paste('<p><span style="color: rgb(21, 101, 192);">All blue text</span></p>', COLORS).content)).toEqual(['textColor #1565c0 All blue text'])
+  })
+
+  it('loaded HTML and saved JSON keep every colour (only paste and drop leave the page colours out)', () => {
+    const editor = createEditor(document.createElement('div'), { features: COLORS, content: LIGHT })
+    expect(colorsOf(editor.getContent())).toContain('textColor #212529 part of a line')
+    const saved = editor.getContent()
+    editor.setContent(saved)
+    expect(editor.getContent()).toEqual(saved)
   })
 })
 

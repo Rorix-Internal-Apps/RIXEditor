@@ -477,6 +477,22 @@ export function resolveFeatures(features: Features = {}, available: Feature<any>
   })
 }
 
+/**
+ * `use` + `features` → the feature code loaded and the config, the same in both imports. `use` lists features from
+ * @rorix/rixeditor/features (a preset is a list of them): each is loaded next to `base` (the import's own: every
+ * feature, or the core ones) and on unless `features` sets it. In the full import they are loaded already: there `use`
+ * only turns them on.
+ */
+export function useFeatures(base: Feature<any>[], use: unknown = [], features?: Features): { available: Feature<any>[]; values?: Features } {
+  const bad = () => new TypeError('use must be a list of features from @rorix/rixeditor/features, e.g. use: [table, image]')
+  if (!Array.isArray(use)) throw bad()
+  const added = use.flat() as Feature<any>[] // a preset is a list of features
+  for (const f of added) if (!f || typeof f !== 'object' || !FEATURE_ORDER.includes(f.name)) throw bad()
+  if (!added.length) return { available: base, values: features }
+  const available = [...new Map([...base, ...added].map((f) => [f.name, f])).values()]
+  return { available, values: { ...Object.fromEntries(added.map((f) => [f.name, true])), ...features } }
+}
+
 /** Every loaded feature on, to read any saved content: each with its `readAll` settings unless `features` sets it. */
 export const allFeaturesOn = (available: Feature<any>[], features?: Features): ActiveFeature[] =>
   resolveFeatures({ ...Object.fromEntries(available.map((f) => [f.name, true])), ...features }, available).map((on) =>

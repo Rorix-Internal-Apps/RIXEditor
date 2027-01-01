@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createEditor, contentToDOM, contentToHTML, defaultToolbar, htmlToContent, repairContent } from './core-entry.js'
 import * as optional from './features-entry.js'
-import { createEditor as createFullEditor, defaultToolbar as fullDefaultToolbar } from './index.js'
+import {
+  createEditor as createFullEditor,
+  contentToHTML as fullContentToHTML,
+  defaultToolbar as fullDefaultToolbar,
+  htmlToContent as fullHtmlToContent,
+  repairContent as fullRepairContent,
+} from './index.js'
 import { featureList } from './registry/featureList.js'
 import { coreFeatures } from './registry/coreFeatures.js'
 import { FEATURE_ORDER } from './registry/featureOrder.js'
@@ -131,6 +137,50 @@ describe('@rorix/rixeditor/core (core features + use)', () => {
     const { content, dropped } = repairContent(TABLE as never)
     expect(createEditor(document.createElement('div'), { content }).getText()).toBe('cell')
     expect(dropped).toContain('table')
+  })
+})
+
+describe('the same options in both imports: use, and unknown options', () => {
+  it('the same options give the same editor with either import: use turns features on in the full import too', () => {
+    const options = { use: [optional.standard, table], features: { link: false }, content: TABLE }
+    const full = document.body.appendChild(document.createElement('div'))
+    const core = document.body.appendChild(document.createElement('div'))
+    expect(createFullEditor(full, options).getHTML()).toBe(createEditor(core, options).getHTML())
+    expect(full.querySelector('table')).not.toBeNull()
+    expect(labels(full)).toEqual(labels(core))
+    expect(labels(full)).not.toContain('Link')
+  })
+
+  it('full import: features still turns a use feature off, and use must be a list of our features', () => {
+    const el = () => document.createElement('div')
+    expect(createFullEditor(el(), { use: [table], features: { table: false }, content: TABLE }).getHTML()).not.toContain('<table')
+    expect(() => createFullEditor(el(), { use: ['table'] as never })).toThrow('use must be a list of features from @rorix/rixeditor/features')
+    expect(() => createFullEditor(el(), { use: table as never })).toThrow('use must be a list of features')
+  })
+
+  it('full import: htmlToContent, repairContent and contentToHTML take use too', () => {
+    const html = '<table><tr><td>cell</td></tr></table>'
+    expect(JSON.stringify(fullHtmlToContent(html, { use: [table] }))).toContain('"table"')
+    expect(JSON.stringify(fullHtmlToContent(html))).not.toContain('"table"') // table is opt-in
+    expect(fullRepairContent(TABLE as never, { use: [table] }).dropped).toEqual([])
+    expect(fullContentToHTML(TABLE, { use: [table] })).toContain('<table') // every feature is read anyway
+    expect(() => fullContentToHTML(TABLE, { use: [1] as never })).toThrow('use must be a list of features')
+  })
+
+  it('contentToHTML with use and features still reads any saved value (a size not in the default list)', () => {
+    const sized = { version: 1, doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'big', marks: [{ type: 'fontSize', attrs: { size: 50 } }] }] }] } } as const
+    expect(contentToHTML(sized, { use: [optional.fontSize] })).toMatch(/font-size: 50px/)
+    expect(contentToHTML(sized, { use: [optional.fontSize], features: { heading: false } })).toMatch(/font-size: 50px/)
+  })
+
+  it('an unknown option throws a clear error in both imports, with a hint for a feature name or a size', () => {
+    for (const make of [createEditor, createFullEditor]) {
+      const el = document.createElement('div')
+      expect(() => make(el, { featurs: {} } as never)).toThrow('Unknown option "featurs" (options: content, use, features, toolbar, frame, theme, paste, limit)')
+      expect(() => make(el, { placeholder: 'Type…' } as never)).toThrow('a feature goes in features: { placeholder: ... }')
+      expect(() => make(el, { height: 300 } as never)).toThrow("the size comes from the element's CSS")
+      expect(() => make(el, { later: undefined } as never)).not.toThrow() // a name left undefined does nothing
+    }
   })
 })
 

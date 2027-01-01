@@ -1,9 +1,6 @@
-import type { Features } from './config.js'
 import { createEditorWith, contentToDOMWith, contentToHTMLWith, htmlToContentWith, repairContentWith, type Editor, type EditorOptions, type Repaired, type ShowOptions } from './editor.js'
 import type { Content } from './content.js'
 import { coreFeatures } from './registry/coreFeatures.js'
-import type { Feature } from './registry/feature.js'
-import { FEATURE_ORDER } from './registry/featureOrder.js'
 
 // @rorix/rixeditor/core: the same editor with only the core features (paragraph, headings, bold, italic, lists,
 // line break, undo/redo). Add other features with `use`, imported from @rorix/rixeditor/features:
@@ -16,28 +13,9 @@ export type { Limit } from './features/limit.js'
 export type { SubmitOptions } from './features/submit.js'
 export type { LinkPreviewData, LinkPreviewPlace } from './features/linkPreview.js'
 export type { AIConfig, AIAction, AIRequest, AIAnswer, AIRun, AIEvent, AIMessages, AIFormat } from './features/ai.js'
-export type { CustomButton, Editor, LoadOptions, Repaired, ShowOptions } from './editor.js'
+export type { CustomButton, Editor, EditorOptions, LoadOptions, Repaired, ShowOptions } from './editor.js'
 /** A feature from @rorix/rixeditor/features, for `use`. */
 export type { Feature } from './registry/feature.js'
-
-export interface CoreEditorOptions extends EditorOptions {
-  /**
-   * The features to add to the core features, from @rorix/rixeditor/features: `use: [table, image, link]`.
-   * A preset (`essentials`, `standard`) can be listed as one item: `use: [standard, image]`.
-   * Each is on (unless `features` sets it to `false`); `features` gives their settings, as with the full import.
-   */
-  use?: (Feature<any> | readonly Feature<any>[])[]
-}
-
-/** The core features + `use` (presets spread out, each feature once), and the config with every `use` feature on unless set otherwise. */
-function load(use: unknown = [], features: Features = {}): { available: Feature<any>[]; values: Features } {
-  const bad = () => new TypeError('use must be a list of features from @rorix/rixeditor/features, e.g. use: [table, image]')
-  if (!Array.isArray(use)) throw bad()
-  const added = use.flat() as Feature<any>[] // a preset is a list of features
-  for (const f of added) if (!f || typeof f !== 'object' || !FEATURE_ORDER.includes(f.name)) throw bad()
-  const available = [...new Map([...coreFeatures, ...added].map((f) => [f.name, f])).values()]
-  return { available, values: { ...Object.fromEntries(added.map((f) => [f.name, true])), ...features } }
-}
 
 /**
  * Creates an editor in `element`; the element's box sets its size.
@@ -45,9 +23,8 @@ function load(use: unknown = [], features: Features = {}): { available: Feature<
  * @example
  * const editor = createEditor(el, { use: [standard, image] })
  */
-export function createEditor(element: HTMLElement, options: CoreEditorOptions = {}): Editor {
-  const { available, values } = load(options.use, options.features)
-  return createEditorWith(element, { ...options, features: values }, available)
+export function createEditor(element: HTMLElement, options: EditorOptions = {}): Editor {
+  return createEditorWith(element, options, coreFeatures)
 }
 
 /**
@@ -60,9 +37,8 @@ export function createEditor(element: HTMLElement, options: CoreEditorOptions = 
  * @example
  * const html = contentToHTML(saved, { use })
  */
-export function contentToHTML(content: Content | string, { use, features, ...options }: ShowOptions & { use?: CoreEditorOptions['use'] } = {}): string {
-  const loaded = load(use, features)
-  return contentToHTMLWith(content, loaded.available, { ...options, features: features && loaded.values })
+export function contentToHTML(content: Content | string, options: ShowOptions = {}): string {
+  return contentToHTMLWith(content, coreFeatures, options)
 }
 
 /**
@@ -74,9 +50,8 @@ export function contentToHTML(content: Content | string, { use, features, ...opt
  * @example
  * messageBox.replaceChildren(contentToDOM(saved, { use }))
  */
-export function contentToDOM(content: Content | string, { use, features, ...options }: ShowOptions & { use?: CoreEditorOptions['use'] } = {}): DocumentFragment {
-  const loaded = load(use, features)
-  return contentToDOMWith(content, loaded.available, { ...options, features: features && loaded.values })
+export function contentToDOM(content: Content | string, options: ShowOptions = {}): DocumentFragment {
+  return contentToDOMWith(content, coreFeatures, options)
 }
 
 /**
@@ -87,9 +62,8 @@ export function contentToDOM(content: Content | string, { use, features, ...opti
  * @example
  * const saved = htmlToContent(oldHTML, { use, features })
  */
-export function htmlToContent(html: string, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Content {
-  const { available, values } = load(use, features)
-  return htmlToContentWith(html, values, available)
+export function htmlToContent(html: string, options: Pick<EditorOptions, 'use' | 'features'> = {}): Content {
+  return htmlToContentWith(html, options, coreFeatures)
 }
 
 /**
@@ -102,7 +76,6 @@ export function htmlToContent(html: string, { use, features }: Pick<CoreEditorOp
  * @example
  * const { content, dropped } = repairContent(saved, { use, features })
  */
-export function repairContent(content: Content, { use, features }: Pick<CoreEditorOptions, 'use' | 'features'> = {}): Repaired {
-  const { available, values } = load(use, features)
-  return repairContentWith(content, values, available)
+export function repairContent(content: Content, options: Pick<EditorOptions, 'use' | 'features'> = {}): Repaired {
+  return repairContentWith(content, options, coreFeatures)
 }

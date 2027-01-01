@@ -1,4 +1,5 @@
 import { DOMParser as SchemaParser, DOMSerializer, Fragment, Node, type Schema } from 'prosemirror-model'
+import { toHex } from './engine/helpers.js'
 
 export const CONTENT_VERSION = 1
 
@@ -88,12 +89,53 @@ export function readStyles<T extends ParentNode>(root: T, schema?: Schema): T {
   return root
 }
 
-/** The schema's parser for pasted and dropped HTML, reading styles under a strict CSP too (`readStyles`). */
+/** The schema's parser for pasted and dropped HTML: styles read under a strict CSP too (`readStyles`), the copied page's own colours left out (`pageColors`). */
 export function clipboardParser(schema: Schema): SchemaParser {
   const parser = SchemaParser.fromSchema(schema)
   return Object.assign(Object.create(parser) as SchemaParser, {
-    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(readStyles(dom, schema), options),
+    parseSlice: (dom: HTMLElement, options?: Parameters<SchemaParser['parseSlice']>[1]) => parser.parseSlice(pageColors(readStyles(dom, schema)), options),
   })
+}
+
+/** A CSS colour → its [r, g, b], [] when it is see-through, null when it can't be read (left to the features). */
+function rgb(value: string): number[] | null {
+  const v = value.trim().toLowerCase()
+  if (v === 'transparent' || /^rgba\(.*,\s*0(\.0*)?\s*\)$/.test(v)) return []
+  const hex = toHex(v === 'black' ? '#000' : v === 'white' ? '#fff' : v)
+  return hex ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null
+}
+
+/**
+ * Text copied from a web page carries that page's own colours: Chrome and Edge write its normal text colour on every
+ * line, and often a white background. They go, so pasted text follows the editor's theme (readable in dark mode); real
+ * colours and highlights stay. Left out: near-black text, white or see-through backgrounds, and the colour or
+ * background most of the pasted text has when it is a grey (the page's normal one: light grey text from a dark page).
+ * Only on paste and drop: loaded HTML and saved JSON keep every colour. Inert elements (never the page), styles via CSSOM.
+ */
+function pageColors(root: HTMLElement): HTMLElement {
+  for (const prop of ['color', 'background-color']) {
+    const amount = new Map<string, number>() // value → how much text it colours ('' = none)
+    const walk = root.ownerDocument.createTreeWalker(root, 4) // text nodes
+    for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+      let el = text.parentElement
+      while (el && el !== root && !el.style.getPropertyValue(prop)) el = el.parentElement
+      const value = el?.style.getPropertyValue(prop) ?? ''
+      amount.set(value, (amount.get(value) ?? 0) + text.textContent!.trim().length)
+    }
+    const main = [...amount].sort((a, b) => b[1] - a[1])[0]?.[0]
+    for (const el of root.querySelectorAll<HTMLElement>('[style]')) {
+      const value = el.style.getPropertyValue(prop)
+      const c = value ? rgb(value) : null
+      if (!c) continue
+      // Fixed limits (near-black: every channel ≤ 64; white: every channel ≥ 248; grey: channels within 40 of each other), tuned on real copies
+      const grey = c.length > 0 && Math.max(...c) - Math.min(...c) <= 40
+      const plain = prop === 'color' ? !c.length || Math.max(...c) <= 64 : !c.length || Math.min(...c) >= 248
+      if (!plain && !(grey && value === main)) continue
+      el.style.removeProperty(prop)
+      if (prop !== 'color') el.style.removeProperty('background') // `background: white` sets it too
+    }
+  }
+  return root
 }
 
 /** Document → clean HTML, built from the document (not the editor's screen), so no editor classes or attributes. */

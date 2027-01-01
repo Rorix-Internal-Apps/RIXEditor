@@ -6,10 +6,11 @@ import { baseKeymap, chainCommands } from 'prosemirror-commands'
 import type { Node as ProseMirrorNode, Schema } from 'prosemirror-model'
 import { createSchema } from './engine/schema.js'
 import { toolbar, toolbarControls } from './engine/toolbar.js'
-import { plainTextPaste, textStats, trailingLine } from './engine/helpers.js'
+import { plainTextPaste, steadyCaret, textStats, trailingLine } from './engine/helpers.js'
 import { fileDrop, type FilesListener } from './engine/upload.js'
 import type { Limit } from './features/limit.js'
-import { allFeaturesOn, resolveFeatures, type Features, type Mention, type ToolbarItem } from './config.js'
+import { allFeaturesOn, resolveFeatures, useFeatures, type Features, type Mention, type ToolbarItem } from './config.js'
+import { FEATURE_ORDER } from './registry/featureOrder.js'
 import type { ActiveFeature, Feature, TextFormat, ToolbarControl } from './registry/feature.js'
 import { type Content, CONTENT_VERSION, browserDocument, clipboardParser, contentToDoc, docToContent, docToFragment, docToHTML, repairDoc } from './content.js'
 
@@ -40,6 +41,14 @@ export interface EditorOptions {
    * default; every other feature is opt-in: `true` or its settings turn it on, `false` removes it.
    */
   features?: Features
+  /**
+   * Features to turn on, from @rorix/rixeditor/features: `use: [table, image]`; a preset is one item: `use: [standard, image]`.
+   * Each is on unless `features` sets it to `false`; `features` gives their settings. Works the same in both imports.
+   * It decides the download only with @rorix/rixeditor/core (only what you import and list); the full import
+   * downloads every feature anyway, so there `use` only turns them on.
+   * @example use: [standard, image], features: { heading: { levels: [2, 3] } }
+   */
+  use?: (Feature<any> | readonly Feature<any>[])[]
   /**
    * The toolbar. `true` (default) = standard layout. `false` = no toolbar (keyboard shortcuts still work).
    * A list = your own buttons in your own order, '|' for a separator: `['bold', 'italic', '|', 'undo', 'redo']`;
@@ -214,6 +223,8 @@ export function readContent(content: Content | string, options: LoadOptions | nu
 export interface ShowOptions extends LoadOptions {
   /** Your editor's `features`, so what it has off is left out (`{ heading: false }`: `# Title` stays text). */
   features?: Features
+  /** Your editor's `use`: with /core, so its features are read too (the full import reads every feature anyway). */
+  use?: EditorOptions['use']
   /**
    * Without a browser (on a server): a document from a server DOM library, e.g. `new JSDOM().window.document`, to
    * read and build the HTML in. In a browser leave it out.
@@ -222,21 +233,24 @@ export interface ShowOptions extends LoadOptions {
 }
 
 /** Saved JSON, HTML (cleaned) or Markdown → clean HTML with every loaded feature on (so it reads anything they saved), except those `features` turns off. */
-export function contentToHTMLWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
+export function contentToHTMLWith(content: Content | string, base: Feature<any>[], { use, features, document: page = browserDocument(), ...options }: ShowOptions = {}): string {
+  const { available } = useFeatures(base, use)
   const active = allFeaturesOn(available, features)
   return docToHTML(readContent(content, options, createSchema(active), active, page, () => createSchema(allFeaturesOn(available))), page)
 }
 
 /** Saved JSON (HTML, Markdown) → its HTML elements, built with DOM calls (no HTML string, no innerHTML), so strict-CSP pages can show it. */
-export function contentToDOMWith(content: Content | string, available: Feature<any>[], { features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
+export function contentToDOMWith(content: Content | string, base: Feature<any>[], { use, features, document: page = browserDocument(), ...options }: ShowOptions = {}): DocumentFragment {
+  const { available } = useFeatures(base, use)
   const active = allFeaturesOn(available, features)
   return docToFragment(readContent(content, options, createSchema(active), active, page, () => createSchema(allFeaturesOn(available))), page)
 }
 
 /** HTML → saved JSON, cleaned like `setContent(html)`, with the schema of these features (the editor's: so it loads there). */
-export function htmlToContentWith(html: string, features: Features | undefined, available: Feature<any>[]): Content {
+export function htmlToContentWith(html: string, { use, features }: Pick<EditorOptions, 'use' | 'features'>, base: Feature<any>[]): Content {
   if (typeof html !== 'string') throw new TypeError(`htmlToContent needs an HTML text, got ${typeof html}`)
-  return docToContent(contentToDoc(html, createSchema(resolveFeatures(features, available))))
+  const { available, values } = useFeatures(base, use, features)
+  return docToContent(contentToDoc(html, createSchema(resolveFeatures(values, available))))
 }
 
 /** What `repairContent` gives: content that loads in the editor, and the node / mark names that were dropped. */
@@ -248,8 +262,9 @@ export interface Repaired {
 }
 
 /** Saved JSON → content that loads with these features (unchanged, `dropped: []`, when it already does). */
-export function repairContentWith(content: Content, features: Features | undefined, available: Feature<any>[]): Repaired {
-  const schema = createSchema(resolveFeatures(features, available))
+export function repairContentWith(content: Content, { use, features }: Pick<EditorOptions, 'use' | 'features'>, base: Feature<any>[]): Repaired {
+  const { available, values } = useFeatures(base, use, features)
+  const schema = createSchema(resolveFeatures(values, available))
   try {
     return { content: docToContent(contentToDoc(content, schema)), dropped: [] }
   } catch {
@@ -278,6 +293,7 @@ function createPlugins(schema: Schema, active: ActiveFeature[], toolbarOption: N
     trailingLine(), // first: before table keys
     plainTextPaste(plainText), // before the features' paste handling (document cleanup, uploads)
     fileDrop(files), // pasted / dropped files: to the feature that takes them, else the app (onFiles); the browser never opens them
+    steadyCaret(), // the caret stays in the text after a double click; Bold picked before typing stays when the text is clicked again
     ...active.flatMap(({ feature, settings }) => feature.plugins?.(schema, settings, controls) ?? []),
     keymap(keys),
     keymap(baseKeymap),
@@ -312,12 +328,30 @@ function customButton(item: CustomButton, controls: Record<string, ToolbarContro
   return name
 }
 
-export function createEditorWith(element: HTMLElement, options: EditorOptions, available: Feature<any>[]): Editor {
+/** The options `createEditor` reads: any other name is a mistake (a typo, or an option that doesn't exist). */
+const OPTIONS = ['content', 'use', 'features', 'toolbar', 'frame', 'theme', 'paste', 'limit']
+
+function checkOptions(options: object) {
+  for (const [name, value] of Object.entries(options)) {
+    if (OPTIONS.includes(name) || value === undefined) continue
+    const hint = FEATURE_ORDER.includes(name)
+      ? `; a feature goes in features: { ${name}: ... }`
+      : /^(min|max)?(height|width|size)$/i.test(name)
+        ? "; the size comes from the element's CSS"
+        : ''
+    throw new Error(`Unknown option "${name}" (options: ${OPTIONS.join(', ')})${hint}`)
+  }
+}
+
+/** The editor both imports make: `base` = the import's features (every one, or the core ones), `use` adds to them. */
+export function createEditorWith(element: HTMLElement, options: EditorOptions, base: Feature<any>[]): Editor {
+  checkOptions(options)
+  const { available, values } = useFeatures(base, options.use, options.features)
   const { theme, frame = true } = options
   if (theme !== undefined && theme !== 'light' && theme !== 'dark' && theme !== 'auto') throw new Error(`theme must be 'light', 'dark' or 'auto', got ${String(theme)}`)
   if (typeof frame !== 'boolean') throw new Error(`frame must be true or false, got ${String(frame)}`)
   // The top-level limit option is the limit feature's setting (a feature, so /core can leave its code out)
-  const active = resolveFeatures(options.limit === undefined ? options.features : { ...options.features, limit: options.limit } as Features, available)
+  const active = resolveFeatures(options.limit === undefined ? values : ({ ...values, limit: options.limit } as Features), available)
   const editorSchema = createSchema(active)
   const { paste = {} } = options
   if (typeof paste !== 'object' || paste === null || (paste.plainText !== undefined && typeof paste.plainText !== 'boolean'))

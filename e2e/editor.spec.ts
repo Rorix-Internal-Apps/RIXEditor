@@ -32,6 +32,18 @@ test.describe('keyboard (desktop)', () => {
     expect(await html(page)).toBe('<p>Hello <strong>bold</strong></p>')
   })
 
+  test('Bold and Italic picked before typing stay after a click back into the text', async ({ page }) => {
+    const text = await open(page, { content: '<p></p>' })
+    await text.click()
+    await button(page, /^Bold/).click()
+    await button(page, /^Italic/).click()
+    await text.click() // quickly, at the same spot: a double click below the line, nothing typed yet
+    await expect(button(page, /^Bold/)).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, /^Italic/)).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.type('hi')
+    expect(await html(page)).toBe('<p><strong><em>hi</em></strong></p>')
+  })
+
   test('heading menu, then a list: Enter adds an item, Tab nests it', async ({ page }) => {
     const text = await open(page, { content: '<p></p>' })
     await text.click()
@@ -276,6 +288,46 @@ test('paste: formatted, and plain text after Ctrl/Cmd+Shift+V', async ({ page })
   )
   await paste()
   expect(await html(page)).toBe('<p>Bold link</p><p>Two</p>')
+})
+
+test('text pasted from a light web page is readable in the dark theme (the page colours stay out)', async ({ page }) => {
+  const text = await open(page, { theme: 'dark', content: '<p></p>', features: { textColor: true, highlight: true } })
+  await text.click()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    // As Chrome copies a light page: its near-black text on every line, a paragraph's own white box, white behind part of a line
+    data.setData(
+      'text/html',
+      '<p style="color: rgb(0, 0, 0);">Black text from the page</p>' +
+        '<p style="background: rgb(255, 255, 255); color: rgb(33, 37, 41);">A paragraph with its own white box</p>' +
+        '<p><span style="color: rgb(0, 0, 0); background-color: rgb(255, 255, 255);">part of a line</span></p>',
+    )
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: data })
+    document.querySelector('.ProseMirror')!.dispatchEvent(event)
+  })
+  // Every pasted word against what is behind it: WCAG AA (4.5:1)
+  const ratios = await page.evaluate(() => {
+    const rgb = (css: string) => css.match(/[\d.]+/g)!.map(Number)
+    const light = ([r, g, b]: number[]) => {
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+    }
+    const behind = (el: Element | null): number[] => {
+      for (; el; el = el.parentElement) {
+        const c = rgb(getComputedStyle(el).backgroundColor)
+        if (c.length < 4 || c[3] > 0) return c
+      }
+      return [255, 255, 255]
+    }
+    const words = [...document.querySelectorAll('.ProseMirror p, .ProseMirror p *')].filter((el) => el.textContent!.trim())
+    return words.map((el) => {
+      const [a, b] = [light(rgb(getComputedStyle(el).color)), light(behind(el))]
+      return [el.textContent, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)] as const
+    })
+  })
+  expect(ratios.length).toBeGreaterThanOrEqual(3)
+  for (const [words, ratio] of ratios) expect(ratio, words!).toBeGreaterThanOrEqual(4.5)
 })
 
 test('link preview: pasted links get a card each at the end; select and Remove preview, or ×; read-only opens', async ({ page, isMobile }) => {
